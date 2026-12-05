@@ -1760,7 +1760,7 @@ function golemSkill(e,dt){
     e.chan-=dt;
     if(e.chan<=0){   // 내려찍기
       const foes=(boat?[boat]:heroes.filter(h=>!h.dead)).concat(allies);
-      for(const f of foes) if(dist(f,e)-f.r<GOLEM.slamR){
+      for(const f of foes) if(inArea(f,e.x,e.y,GOLEM.slamR)){
         hit(e,f,e.atk*GOLEM.slamMul);
         if(f.kind!=='boat' && !f.dead){ f.stunT=GOLEM.stun; texts.push({x:f.x,y:f.y-f.r-22,txt:'기절',col:'#ffe08a',t:.9}); }
       }
@@ -1776,9 +1776,12 @@ function golemSkill(e,dt){
   }
   return false;
 }
+// 바닥 범위 판정: 화면에 그린 납작한 원(세로 0.55)과 똑같이, 유닛 발밑 기준 (2026-12-05 '원 밖인데 맞음' 고침)
+const AREA_SQ=0.55;
+function inArea(u,cx,cy,r){ const R=r+u.r*0.3, dx=(u.x-cx)/R, dy=(u.y+u.r*0.8-cy)/(R*AREA_SQ); return dx*dx+dy*dy<1; }
 function bomberBoom(e){
   const foes = e.kind==='ally' ? enemies.filter(o=>o!==e) : (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies);
-  for(const u of foes) if(dist(u,e)-u.r*0.5<BOMBER.r) hit(e,u,e.atk*BOMBER.mul);
+  for(const u of foes) if(inArea(u,e.x,e.y,BOMBER.r)) hit(e,u,e.atk*BOMBER.mul);
   burst(e.x,e.y,'#ffb040',24); burst(e.x,e.y,'#555',12); fx.push({type:'ring',x:e.x,y:e.y,r:BOMBER.r,col:'#ffb040',t:.35,max:.35}); sfx('boom');
   e.hp=0; e.dead=true;
 }
@@ -1819,19 +1822,19 @@ function updZones(dt){
       if(!z.done){ if(z.t<=0){ z.done=true; z.t=z.life; z.max=z.life; } continue; }
       if(z.t<=0){ z.gone=true; continue; }
       z.tick-=dt; const tickNow=z.tick<=0; if(tickNow) z.tick=0.5;
-      for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(dist(u,z)-u.r*0.5<z.r){
+      for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(inArea(u,z.x,z.y,z.r)){
         u.swampT=0.15; if(tickNow) hit(z.from,u,z.dmg*0.5); }
       continue;
     }
     if(z.kind==='ice'){   // 얼음 덩이 떨어짐: 원 안 바이킹(롱보트)·동료 피해
       if(z.t<=0){ z.gone=true; sfx('boom'); burst(z.x,z.y,'#cfefff',22); fx.push({type:'ring',x:z.x,y:z.y,r:z.r,col:'#bfe6ff',t:.35,max:.35});
-        for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(dist(u,z)-u.r*0.5<z.r){ hit(z.from,u,z.dmg); if(!u.dead){ u.chillEnd=clock+ICE.slowT; texts.push({x:u.x,y:u.y-u.r-26,txt:'감속',col:'#bfe6ff',t:0.8}); } } }
+        for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(inArea(u,z.x,z.y,z.r)){ hit(z.from,u,z.dmg); if(!u.dead){ u.chillEnd=clock+ICE.slowT; texts.push({x:u.x,y:u.y-u.r-26,txt:'감속',col:'#bfe6ff',t:0.8}); } } }
       continue;
     }
     if(!z.done && z.t<=0){   // 2초 뒤 발동: 안에 있는 바이킹(롱보트) 속박 + 지속 피해
       z.done=true; z.t=GOLEM.root; z.max=GOLEM.root; sfx('bind');
       for(const u of (boat?[boat]:heroes.filter(h=>!h.dead)))
-        if(dist(u,z)<z.r+u.r*0.5){ u.rootT=GOLEM.root; u.dotT=GOLEM.root; u.dotTick=0; u.dotDmg=z.dmg; u.dotSrc=z.from;
+        if(inArea(u,z.x,z.y,z.r)){ u.rootT=GOLEM.root; u.dotT=GOLEM.root; u.dotTick=0; u.dotDmg=z.dmg; u.dotSrc=z.from;
           texts.push({x:u.x,y:u.y-u.r-24,txt:'속박',col:'#d8a0ff',t:1}); }
     } else if(z.done && z.t<=0) z.gone=true;
   }
