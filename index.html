@@ -812,6 +812,11 @@ function setOpt(k,v){ opt[k]=v; localStorage.setItem('vikings_opt', JSON.stringi
 if(opt.bgm===undefined) opt.bgm=true;
 if(opt.sfx===undefined) opt.sfx=true;
 if(opt.lock===undefined) opt.lock=true;   // 커서 가두기 (기본 켜짐)
+if(opt.autoPause===undefined) opt.autoPause=true;   // 창 비활성화 시 자동 일시정지 (기본 켜짐)
+// 다른 창·탭으로 가거나 브라우저를 내리면 게임 중일 때 일시정지
+function autoPause(){ if(opt.autoPause && state==='play'){ state='paused'; aim=null; rHeld=false; drag=null; pauseScreen(); } }
+addEventListener('blur', autoPause);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) autoPause(); });
 
 // ---------- 커서 가두기 (포인터 잠금) ----------
 // 게임 중에는 커서가 게임 화면 밖으로 못 나감. 진짜 커서는 숨기고 게임이 커서를 직접 그림.
@@ -987,7 +992,9 @@ function optHtml(){
     <p style="font-size:14px"><label style="cursor:pointer"><input type="checkbox" ${opt.bgm?'checked':''} onchange="setOpt('bgm',this.checked)"> 배경음 (M)</label>
     &nbsp;&nbsp;<label style="cursor:pointer"><input type="checkbox" ${opt.sfx?'checked':''} onchange="setOpt('sfx',this.checked)"> 효과음</label></p>
     <p style="font-size:14px"><label style="cursor:pointer"><input type="checkbox" ${opt.lock?'checked':''} onchange="setOpt('lock',this.checked)">
-    커서 가두기 — 게임 중 커서가 화면 밖으로 안 나감 (Esc로 풀면 일시정지)</label></p>`;
+    커서 가두기 — 게임 중 커서가 화면 밖으로 안 나감 (Esc로 풀면 일시정지)</label></p>
+    <p style="font-size:14px"><label style="cursor:pointer"><input type="checkbox" ${opt.autoPause?'checked':''} onchange="setOpt('autoPause',this.checked)">
+    창 비활성화 시 자동 일시정지 — 다른 창·탭으로 가면 멈춤</label></p>`;
 }
 function pauseScreen(){
   lockOff();
