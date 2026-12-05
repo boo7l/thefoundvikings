@@ -1835,11 +1835,14 @@ function updZones(dt){
     }
     if(!z.done && z.t<=0){   // 2초 뒤 발동: 안에 있는 바이킹(롱보트) 속박 + 지속 피해
       z.done=true; z.t=GOLEM.root; z.max=GOLEM.root; sfx('bind');
-      for(const u of (boat?[boat]:heroes.filter(h=>!h.dead)))
-        if(inArea(u,z.x,z.y,z.r) && u.kind==='boat'){ hit(z.from,u,z.dmg*GOLEM.root); continue; }   // 롱보트: 속박 없이 피해만 (지속 피해 합만큼 한 번에)
+      z.tick=0;
+      for(const u of heroes.filter(h=>!h.dead && !h.boarded))   // 바이킹: 속박 + 지속 피해
         if(inArea(u,z.x,z.y,z.r)){ u.rootT=GOLEM.root; u.dotT=GOLEM.root; u.dotTick=0; u.dotDmg=z.dmg; u.dotSrc=z.from;
           texts.push({x:u.x,y:u.y-u.r-24,txt:'속박',col:'#d8a0ff',t:1}); }
     } else if(z.done && z.t<=0) z.gone=true;
+    else if(z.done && boat){   // 롱보트: 속박은 안 걸리고, 진 위에 있는 동안만 0.5초마다 피해 (나오면 끝)
+      z.tick=(z.tick||0)-dt; if(z.tick<=0){ z.tick=0.5; if(inArea(boat,z.x,z.y,z.r)) hit(z.from,boat,z.dmg*0.5); }
+    }
   }
   zones=zones.filter(z=>!z.gone);   // (얼음 덩이도 여기서 지움)
 }
