@@ -867,17 +867,19 @@ function aimSpr(col){ return AIM_SPR[col] || (AIM_SPR[col]=makeSprite(17,17,P=>{
   for(let a=0;a<6.283;a+=0.05){ const x=Math.round(8+Math.cos(a)*6), y=Math.round(8+Math.sin(a)*6); if(Math.abs(x-8)>1 && Math.abs(y-8)>1) P.px(x,y,col); }
   P.rect(8,1,1,4,col); P.rect(8,12,1,4,col); P.rect(1,8,4,1,col); P.rect(12,8,4,1,col); P.px(8,8,col); },{noShade:true})); }
 // 브라우저 커서도 같은 그림으로 (창·단추 위에서도). 화면 크기가 바뀌면 다시 만듦
+const CURSOR_SCALE=0.8;   // 커서 크기 (2026-12-05 살짝 줄임)
 function applyCssCursor(){
-  const k=Math.max(1,Math.round(PXS*(cv.clientWidth||W)/W)), c=document.createElement('canvas');
-  c.width=CURSOR_SPR.width*k; c.height=CURSOR_SPR.height*k; const x=c.getContext('2d'); x.imageSmoothingEnabled=false; x.drawImage(CURSOR_SPR,0,0,c.width,c.height);
+  const k=Math.max(1,PXS*CURSOR_SCALE*(cv.clientWidth||W)/W), c=document.createElement('canvas');
+  c.width=Math.round(CURSOR_SPR.width*k); c.height=Math.round(CURSOR_SPR.height*k); const x=c.getContext('2d'); x.imageSmoothingEnabled=false; x.drawImage(CURSOR_SPR,0,0,c.width,c.height);
   let st=document.getElementById('dotcur'); if(!st){ st=document.createElement('style'); st.id='dotcur'; document.head.appendChild(st); }
-  st.textContent=`html,body,#ov,.box,button,label,input,canvas{cursor:url(${c.toDataURL()}) ${k} ${k}, default}`;
+  const hk=Math.round(k);
+  st.textContent=`html,body,#ov,.box,button,label,input,canvas{cursor:url(${c.toDataURL()}) ${hk} ${hk}, default}`;
 }
 applyCssCursor(); addEventListener('resize',applyCssCursor);
 function drawCursor(){
   if(!locked || aim) return;
   const {x,y}=mouse;
-  ctx.drawImage(CURSOR_SPR, x-PXS, y-PXS, CURSOR_SPR.width*PXS, CURSOR_SPR.height*PXS);   // 끝점이 커서 위치
+  const q=PXS*CURSOR_SCALE; ctx.drawImage(CURSOR_SPR, x-q, y-q, CURSOR_SPR.width*q, CURSOR_SPR.height*q);   // 끝점이 커서 위치
 }
 
 // =====================================================
