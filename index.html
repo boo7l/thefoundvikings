@@ -165,7 +165,9 @@ const OBST = { tree:4, rock:4, pond:2, treeR:18, rockR:[20,30], pondR:[32,85], c
 // 보스 웨이브 증원: 보스가 살아 있는 동안 every초마다 n마리, 살아 있는 증원은 최대 max (점수 없음)
 const BOSS_ADDS = { every:8, n:3, max:6 };
 let obst=[], clock=0, addT=0;
-function fit(){ const s = Math.min(innerWidth/W, innerHeight/H); cv.style.width = W*s+'px'; cv.style.height = H*s+'px'; }
+function fit(){ const s = Math.min(innerWidth/W, innerHeight/H); cv.style.width = W*s+'px'; cv.style.height = H*s+'px';
+  const t=document.getElementById('titleImg'); if(t) t.style.width=titleW()+'px'; }   // 창 크기가 바뀌면 타이틀 그림도 같이 (전에는 다시 열 때만 바뀌어 크기가 튐)
+const titleW=()=>Math.round(320*cv.clientWidth/W*PXS);
 addEventListener('resize', fit); fit();
 
 const rnd = (a,b)=>a+Math.random()*(b-a);
@@ -1151,8 +1153,7 @@ function resume(){ ov.style.display='none'; state='play'; lockOn(); }
 function titleScreen(){
   bgmSet('calm'); bgmStart();   // 메인 메뉴 곡 (소리가 아직 안 켜졌으면 첫 클릭 때 audioInit에서 켬)
   if(!titleArt) titleArt=makeTitleArt().toDataURL();
-  const k=cv.clientWidth/W*PXS;   // 도트 한 칸 = 화면의 이 크기 (게임 화면과 같은 굵기)
-  ov.innerHTML = `<div class="box title"><img src="${titleArt}" alt="길 찾는 바이킹" style="width:${Math.round(320*k)}px;image-rendering:pixelated;display:block;margin:0 auto 4px">
+  ov.innerHTML = `<div class="box title"><img id="titleImg" src="${titleArt}" alt="길 찾는 바이킹" style="width:${titleW()}px;image-rendering:pixelated;display:block;margin:0 auto 4px">
     <p>세 바이킹을 함께 움직여 끝없이 밀려오는 적을 막아내자.</p>
     <p style="font-size:14px;color:#9a8a70">1번 파랑 방패 · 2번 초록 칼 · 3번 빨강 새총</p>
     <div><button class="go" onclick="startGame()">시작</button>
