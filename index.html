@@ -113,6 +113,11 @@ const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:70, r:30,
 const AGGRO = { see:200, keep:300 };   // 바이킹 자동 반응: 이 거리 안 적을 알아채고, 노리던 적은 이 거리까지 쫓아감 (셋 다 같음, 사거리가 더 길면 사거리)
 // 적·보스 웨이브 성장: 웨이브마다 체력·공격력 +5%, 곱해서 쌓임 (1웨이브 = 기본값)
 const ENEMY_GROW = { hp:0.05, atk:0.05 };
+// 새 일반 적 규칙
+const ARCHER = { from:6, close:120 /* 이보다 가까우면 물러남 */ };
+const SHIELDMAN = { from:7, cut:0.6 /* 앞(바라보는 쪽)에서 온 피해 -60% */ };
+const BOMBER = { from:8, fuse:0.8, r:70, mul:1 /* 공격력 × */ };
+const BERSERK = { from:9, at:0.5, rate:0.6 /* 공격 간격 × */, speed:1.4 };
 const SIZE = 1.3; // 유닛 크기 배율 (바이킹·적·롱보트 모두)
 
 // 적 설정
@@ -121,6 +126,10 @@ const ENEMY = {
   bandit:   { name:'산적',   hp:75,   atk:9,  range:20,  rate:1.0, speed:72,  r:12, cost:2 },
   spear:    { name:'투창병', hp:55,   atk:10, range:170, rate:1.7, speed:66,  r:11, cost:2, ranged:true },
   troll:    { name:'트롤',   hp:280,  atk:22, range:26,  rate:1.7, speed:46,  r:19, cost:5 },
+  archer:   { name:'궁수',   hp:40,   atk:8,  range:260, rate:2.0, speed:70,  r:11, cost:2, ranged:true },   // 6웨이브부터. 가까이 오면 물러남
+  shieldman:{ name:'방패병', hp:110,  atk:8,  range:20,  rate:1.3, speed:50,  r:13, cost:3 },                // 7웨이브부터. 앞에서 오는 피해 줄임
+  bomber:   { name:'폭탄병', hp:35,   atk:30, range:22,  rate:9,   speed:95,  r:11, cost:2 },                // 8웨이브부터. 붙으면 잠깐 뒤 터짐
+  berserker:{ name:'광전사', hp:90,   atk:11, range:20,  rate:1.0, speed:80,  r:12, cost:3 },                // 9웨이브부터. 체력 반 아래면 빨라짐
   // 보스 (5웨이브마다 차례로)
   boss:     { name:'서리 거인',     hp:1300, atk:30, range:35,  rate:1.6, speed:45, r:28, cost:0, boss:true },
   wolfking: { name:'늑대 우두머리', hp:1000, atk:25, range:23,  rate:0.9, speed:95, r:22, cost:0, boss:true },
@@ -501,7 +510,35 @@ const RAIDER_SPR = makeSprite(48,50,P=>{   // 우주 약탈자: 녹색 피부, �
   P.rect(20,16,8,2,'#2a4a14'); P.px(20,15,'#f0f0d8'); P.px(27,15,'#f0f0d8');                                              // 입 + 엄니
   P.px(33,6,'#40e8ff'); P.px(33,7,'#40e8ff');
 });
-const ENEMY_SPR = {raider:RAIDER_SPR, wolf:WOLF, bandit:BANDIT, spear:SPEAR, troll:TROLL, golem:GOLEM_SPR, wolfking:WOLFKING, boss:FROST, shaman:SHAMAN, dummy:DUMMY};
+const ARCHER_SPR = makeSprite(26,30,P=>{   // 궁수: 초록 두건, 갈색 옷, 오른손 활
+  P.rect(8,25,4,3,'#3a2a1e'); P.rect(14,25,4,3,'#3a2a1e');
+  P.ell(13,19,5.6,6.4,'#6a5030'); P.rect(8,20,11,2,'#3a2a1e');
+  P.ell(13,11,5.4,5.6,'#3a6a2a'); P.ell(13.6,12.4,3.4,3.2,SKIN); P.px(13,12,OUT); P.px(15,12,OUT);
+  P.rect(9,5,8,3,'#3a6a2a'); P.px(16,4,'#3a6a2a');
+  P.line(21,8,23,13,'#8a6030'); P.line(23,13,23,19,'#8a6030'); P.line(23,19,21,24,'#8a6030'); P.line(21,8,21,24,'#e8e0c8');   // 활 + 시위
+  P.px(19,17,SKIN); P.px(20,17,SKIN);
+});
+const SHIELDMAN_SPR = makeSprite(28,32,P=>{   // 방패병: 강철 투구, 갑옷, 앞에 큰 나무 방패
+  P.rect(8,27,4,3,'#3a3a40'); P.rect(14,27,4,3,'#3a3a40');
+  P.ell(12,20,6.4,7,'#6a6e78'); P.rect(6,21,12,2,'#4a4e58');
+  P.ell(12.6,12,4,4,SKIN); P.ell(12,9,5.4,3.8,'#a8acb4',-1e9,10); P.rect(7,10,11,1,'#7a7e88'); P.px(12,12,OUT); P.px(14,12,OUT);
+  P.ell(20,19,6,8,'#8a5a2a'); P.ell(20,19,4.6,6.6,'#a06a34'); P.ell(20,19,1.6,1.6,'#c8ccd4');   // 둥근 방패
+  P.line(20,11,20,27,'#6a4220');
+});
+const BOMBER_SPR = makeSprite(24,28,P=>{   // 폭탄병: 작은 몸, 검은 두건, 오른손에 심지 달린 폭탄
+  P.rect(7,23,4,3,'#2a2420'); P.rect(12,23,4,3,'#2a2420');
+  P.ell(11,18,5.4,6,'#4a4038'); P.rect(6,19,11,2,'#2a2420');
+  P.ell(11,10,5,5,'#2a2420'); P.ell(11.8,11,3,2.8,SKIN); P.px(11,11,OUT); P.px(13,11,OUT);
+  P.ell(18,17,3.6,3.6,'#202020'); P.px(17,15,'#606060'); P.line(19,13,21,10,'#c8a060'); P.px(21,9,'#ffd040'); P.px(22,9,'#ff6020'); P.px(21,8,'#ff6020');
+});
+const BERSERKER_SPR = makeSprite(26,30,P=>{   // 광전사: 맨몸, 빨간 머리·수염, 두 손에 도끼
+  P.rect(8,25,4,3,'#3a2a1e'); P.rect(14,25,4,3,'#3a2a1e');
+  P.ell(13,19,6,6.6,SKIN); P.ell(13,20,4,3,SKIN_D); P.rect(7,21,12,3,'#5a3a20');
+  P.ell(13,10.5,5,5,SKIN); P.ell(13,7,5.4,3.4,'#c03a1a',-1e9,8); P.rect(10,13,7,3,'#c03a1a'); P.px(12,10,OUT); P.px(15,10,OUT);
+  P.line(20,22,22,12,'#6a4422'); P.rect(21,10,4,4,'#c8ccd4'); P.px(24,14,'#c8ccd4');   // 오른손 도끼
+  P.line(6,22,3,13,'#6a4422'); P.rect(1,11,4,4,'#c8ccd4');                               // 왼손 도끼
+});
+const ENEMY_SPR = {archer:ARCHER_SPR, shieldman:SHIELDMAN_SPR, bomber:BOMBER_SPR, berserker:BERSERKER_SPR, raider:RAIDER_SPR, wolf:WOLF, bandit:BANDIT, spear:SPEAR, troll:TROLL, golem:GOLEM_SPR, wolfking:WOLFKING, boss:FROST, shaman:SHAMAN, dummy:DUMMY};
 const ROCK_SPR = (w,h)=>makeSprite(w+2,h+2,P=>{ P.ell(1+w/2,1+h/2,w/2,h/2,'#5e5e5a'); P.ell(w/2,h/2,w/4,h/4,'#74746e'); });
 const BUSH = makeSprite(22,16,P=>{ P.ell(7,9,6,5,'#20401a'); P.ell(14,8,7,6,'#264c1e'); P.ell(11,5,5,4,'#2e5a24'); P.px(9,6,'#c03838'); P.px(15,9,'#c03838'); P.px(12,10,'#c03838'); });
 
@@ -736,6 +773,7 @@ function waveList(n){
   if(n%5===0){ const b=bossOf(n); L.push(b); for(let i=0;i<n;i++) L.push(b==='wolfking'||i%2?'wolf':'bandit'); return L; }
   let budget = 5+n*3;
   const pool = ['wolf','bandit']; if(n>=3) pool.push('spear'); if(n>=4) pool.push('troll');
+  if(n>=ARCHER.from) pool.push('archer'); if(n>=SHIELDMAN.from) pool.push('shieldman'); if(n>=BOMBER.from) pool.push('bomber'); if(n>=BERSERK.from) pool.push('berserker');
   while(budget>0){
     const ok = pool.filter(t=>ENEMY[t].cost<=budget);
     if(!ok.length) break;
@@ -1144,7 +1182,11 @@ function guideHtml(tab){
       <tr><th>늑대</th><td>빠르고 약함</td></tr>
       <tr><th>산적</th><td>보통</td></tr>
       <tr><th>투창병</th><td>멀리서 창을 던짐 (3웨이브부터)</td></tr>
-      <tr><th>트롤</th><td>느리지만 단단하고 아픔 (4웨이브부터)</td></tr></table>
+      <tr><th>트롤</th><td>느리지만 단단하고 아픔 (4웨이브부터)</td></tr>
+      <tr><th>궁수</th><td>멀리서 화살을 쏨. 가까이 가면 뒤로 물러남 (${ARCHER.from}웨이브부터)</td></tr>
+      <tr><th>방패병</th><td>바라보는 쪽에서 오는 피해 ${Math.round(SHIELDMAN.cut*100)}% 감소. 뒤나 반대쪽에서 치기 (${SHIELDMAN.from}웨이브부터)</td></tr>
+      <tr><th>폭탄병</th><td>빠르게 달려와 붙으면 ${BOMBER.fuse}초 뒤 터짐 (반경 ${BOMBER.r}, 자기도 사라짐). 붙기 전에 잡거나 빨갛게 깜빡이면 피하기 (${BOMBER.from}웨이브부터)</td></tr>
+      <tr><th>광전사</th><td>체력이 반 아래로 떨어지면 분노 — 공격·이동이 빨라짐 (${BERSERK.from}웨이브부터)</td></tr></table>
     <p>웨이브가 오를수록 적 체력과 공격력이 늘어남.</p>
     <h3>보스 — 5웨이브마다 차례로</h3><table>
       <tr><th>5 · 서리 거인</th><td>때릴 때 주변 바이킹에게도 절반 피해<br>
@@ -1337,6 +1379,7 @@ const keysDown = {};
 // ---------- 전투 ----------
 function hit(src, t, a, noText, noFrenzy){
   if(!t || t.dead) return;
+  if(t.type==='shieldman' && src && (src.x-t.x)*t.face>0){ a*=1-SHIELDMAN.cut; if(!noText && Math.random()<0.5) texts.push({x:t.x+rnd(-6,6),y:t.y-t.r-14,txt:'방패',col:'#c8d4e0',t:0.4}); }   // 방패병: 앞에서 온 공격
   if(t.kind==='hero'){
     if(t.boarded) return; a *= (1-t.armor) * (t.drT>0 ? 1-CHARGE_DR.cut : 1); t.calmT=0;
     if(t.blk>0 && src && src.kind==='enemy'){ t.blk--; a*=1-BLOCK.cut; fx.push({type:'ring',x:t.x,y:t.y,r:t.r+6,col:'#9ec8ff',t:.25,max:.25,follow:t}); }   // 1번 방패 막기
@@ -1561,11 +1604,22 @@ function updMob(e,dt){
     return;
   }
   const d=dist(e,t)-t.r-e.r;
-  const spd=e.speed*(e.slowT>0?0.5:1)*(e.shooting?RAIDER.shootSlow:1);   // 우주 약탈자 사격 중엔 느리게
+  const rage = e.type==='berserker' && e.hp<e.maxHp*BERSERK.at;   // 광전사 분노
+  if(rage && !e.raged){ e.raged=true; texts.push({x:e.x,y:e.y-e.r-20,txt:'분노!',col:'#ff6040',t:0.9}); }
+  const spd=e.speed*(e.slowT>0?0.5:1)*(e.shooting?RAIDER.shootSlow:1)*(rage?BERSERK.speed:1);   // 우주 약탈자 사격 중엔 느리게
+  if(e.type==='bomber'){   // 폭탄병: 붙으면 멈춰서 심지가 타고 터짐 (자기도 사라짐, 점수 없음)
+    if(e.fuse>0){ e.fuse-=dt; if(e.fuse<=0) bomberBoom(e); return; }
+    if(d<=e.range){ e.fuse=BOMBER.fuse; sfx('charge'); return; }
+    moveTo(e,t.x,t.y,dt,spd); return;
+  }
+  if(e.type==='archer' && !ally && d<ARCHER.close){   // 궁수: 너무 가까우면 뒤로 물러남 (쏠 수 있으면 쏨)
+    const dx=e.x-t.x, dy=e.y-t.y, L=Math.hypot(dx,dy)||1;
+    moveTo(e, Math.max(20,Math.min(WW-20,e.x+dx/L*60)), Math.max(20,Math.min(WH-20,e.y+dy/L*60)), dt, spd); e.face=t.x>e.x?1:-1;
+  }
   if(d>e.range) moveTo(e,t.x,t.y,dt,spd);
   else if(e.atkT<=0){
-    e.atkT=e.rate; e.face=t.x>e.x?1:-1; e.swing=0.18;
-    if(e.ranged) shots.push({kind:e.type==='shaman'?'orb':'spear',x:e.x,y:e.y-6,t,from:e,dmg:e.atk,spd:e.type==='shaman'?260:340});
+    e.atkT=e.rate*(rage?BERSERK.rate:1); e.face=t.x>e.x?1:-1; e.swing=0.18;
+    if(e.ranged) shots.push({kind:e.type==='shaman'?'orb':e.type==='archer'?'earrow':'spear',x:e.x,y:e.y-6,t,from:e,dmg:e.atk,spd:e.type==='shaman'?260:340});
     else{
       hit(e,t,e.atk);
       if(e.type==='boss'){ for(const f of foes) if(f!==t && dist(f,e)<e.r+60) hit(e,f,e.atk*0.5); fx.push({type:'ring',x:e.x,y:e.y,r:e.r+60,col:'#bfe6ff',t:.3,max:.3}); }
@@ -1601,6 +1655,12 @@ function golemSkill(e,dt){
     return true;
   }
   return false;
+}
+function bomberBoom(e){
+  const foes = e.kind==='ally' ? enemies.filter(o=>o!==e) : (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies);
+  for(const u of foes) if(dist(u,e)-u.r*0.5<BOMBER.r) hit(e,u,e.atk*BOMBER.mul);
+  burst(e.x,e.y,'#ffb040',24); burst(e.x,e.y,'#555',12); fx.push({type:'ring',x:e.x,y:e.y,r:BOMBER.r,col:'#ffb040',t:.35,max:.35}); sfx('boom');
+  e.hp=0; e.dead=true;
 }
 function raiderSkill(e,dt){
   if(e.gunT===undefined){ e.gunT=1; e.laserT=RAIDER.laserFirst; e.chan=0; }
@@ -2136,6 +2196,9 @@ function drawEnemy(e){
   const ex=e.x+shake+lunge, ey=e.y+e.r*0.8+(e.moving&&Math.sin(e.walk*12)>0?-PXS:0), fl=e.face<0;
   drawSpr(spr,ex,ey,1,fl);
   if(e.type==='golem'&&e.chan>0){ ctx.globalAlpha=.25+.2*Math.sin(performance.now()/60); drawSpr(tintOf(spr,'#ff9a40'),ex,ey,1,fl); ctx.globalAlpha=1; }
+  if(e.type==='bomber'&&e.fuse>0){ ctx.globalAlpha=.35+.35*Math.sin(performance.now()/40); drawSpr(tintOf(spr,'#ff5020'),ex,ey,1,fl); ctx.globalAlpha=1;   // 곧 터짐
+    ctx.globalAlpha=.25; ringPix(e.x,e.y,BOMBER.r,BOMBER.r*0.55,'#ff8040',false); ctx.globalAlpha=1; }
+  if(e.type==='berserker'&&e.raged){ ctx.globalAlpha=.3+.1*Math.sin(performance.now()/90); drawSpr(tintOf(spr,'#ff2a10'),ex,ey,1,fl); ctx.globalAlpha=1; }
   if(e.flash>0){ ctx.globalAlpha=.6; drawSpr(tintOf(spr,'#ffffff'),ex,ey,1,fl); ctx.globalAlpha=1; }
   const top=enemyTop(e);
   if(e.shieldT>0 && e.shieldHp>0){ ctx.globalAlpha=.25; circ(e.x,e.y,e.r+7,'#9ee8ff'); ctx.globalAlpha=1; }
@@ -2262,6 +2325,7 @@ function drawWorld(){
     else if(s.kind==='arrow') drawRot(ARROW_SET,s.x,s.y,ang);
     else if(s.kind==='orb'){ ctx.globalAlpha=.35+.15*Math.sin(performance.now()/90); drawMid(tintOf(ORB_P,'#a0ff60'),s.x,s.y,2); ctx.globalAlpha=1; drawMid(ORB_P,s.x,s.y); }
     else if(s.kind==='stone') drawMid(STONE_P,s.x,s.y);
+    else if(s.kind==='earrow') drawRot(ARROW_SET,s.x,s.y,ang);   // 적 궁수 화살
     else if(s.kind==='bullet'){ ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(ang); ctx.fillStyle='#40e8ff'; ctx.fillRect(-9,-2.5,14,5); ctx.fillStyle='#e8ffff'; ctx.fillRect(-2,-1.5,6,3); ctx.restore(); }   // 우주 약탈자 총알
     else drawRot(SPEAR_SET,s.x,s.y,ang);
   }
