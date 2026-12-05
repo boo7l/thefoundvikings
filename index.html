@@ -2298,7 +2298,8 @@ function drawWorld(){
   if(drag){ const x=Math.min(drag.x,drag.x2), y=Math.min(drag.y,drag.y2), w=Math.abs(drag.x2-drag.x), h=Math.abs(drag.y2-drag.y);
     ctx.fillStyle='rgba(120,255,120,.12)'; ctx.fillRect(x,y,w,h); ctx.strokeStyle='#7dff7d'; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,w,h); }
   // A 누른 뒤: 공격 이동 지점 고르는 표시
-  cv.style.cursor = aim ? 'none' : 'default';
+  // 겨냥 중엔 브라우저 커서 숨김(겨냥 표시를 그림), 아니면 도트 커서(CSS) — 'default'를 넣으면 도트 커서를 덮어써서 기본 화살표가 나왔음. 바뀔 때만 넣음
+  { const want = aim ? 'none' : ''; if(cv.style.cursor!==want) cv.style.cursor=want; }
   if(aim==='boatQ' && !boat) aim=null;
   if(aim==='boatQ' && mouse.in){   // 큰 포격 고르는 중: 롱보트 둘레 사정거리 + 커서 자리 포격 범위
     const wm=toWorld(mouse), dd=Math.hypot(wm.x-boat.x,wm.y-boat.y), k=dd>BOAT.bigRange?BOAT.bigRange/dd:1;
