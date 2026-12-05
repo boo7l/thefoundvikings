@@ -130,7 +130,11 @@ ENEMY.golem = { name:'돌 골렘', hp:1500, atk:28, range:30, rate:2.0, speed:40
 //            속박 마법진 = 바이킹 하나 발밑에, 2초 뒤 안에 있으면 3초 이동 불가 + 지속 피해 (15초마다)
 const GOLEM = { slamCd:10, channel:1.5, slamR:110, slamMul:1.5, stun:2,
                 zoneCd:15, zoneDelay:2, zoneR:60, root:3, dotMul:0.6 /* 1초당 공격력 × 0.6 */ };
-const BOSS_ORDER = ['boss','wolfking','shaman','golem'];
+// 우주 약탈자 (25웨이브마다): 녹색 괴물 + 첨단 갑옷 + 총. 가까우면 주먹, 멀면 총, 가끔 충전 레이저
+ENEMY.raider = { name:'우주 약탈자', hp:2000, atk:30, range:30, rate:1.4, speed:60, r:26, cost:0, boss:true };
+const RAIDER = { gunCd:1.2, gunMin:70, gunMax:320, gunMul:0.5, gunSpd:560,
+                 laserCd:12, laserFirst:6, charge:1.6, laserLen:620, laserW:36, laserMul:2.5, beamT:0.35 };
+const BOSS_ORDER = ['boss','wolfking','shaman','golem','raider'];
 // 서리 거인 얼음 덩이: 멀리 있는 바이킹 발밑을 노려 던짐. 떨어질 곳을 미리 원으로 보여 줌
 // 늪 주술사 독 늪: 바이킹 하나 발밑에 독 웅덩이. 잠깐 차오른 뒤 몇 초 동안 안에 있으면 느려지고 계속 피해
 const SWAMP = { cd:10, first:5, r:75, form:0.8, time:5, dot:0.4 /* 1초당 공격력 × 0.4 */, slow:0.4 };
@@ -481,7 +485,21 @@ const DUMMY = makeSprite(26,34,P=>{   // 허수아비: 기둥 + 가로대 + 짚 
   for(const [a,b] of [[10,7],[12,9],[12,7],[10,9],[15,7],[17,9],[17,7],[15,9]]) P.px(a,b,'#3a2a1a');
   P.rect(11,12,5,1,'#8a6a3a');
 });
-const ENEMY_SPR = {wolf:WOLF, bandit:BANDIT, spear:SPEAR, troll:TROLL, golem:GOLEM_SPR, wolfking:WOLFKING, boss:FROST, shaman:SHAMAN, dummy:DUMMY};
+const RAIDER_SPR = makeSprite(48,50,P=>{   // 우주 약탈자: 녹색 피부, 강철 갑옷(하늘색 불빛), 오른손에 큰 총
+  P.rect(13,41,9,8,'#3a4250'); P.rect(27,41,9,8,'#3a4250'); P.rect(13,47,10,2,'#20262e'); P.rect(27,47,10,2,'#20262e');   // 강철 장화
+  P.rect(14,34,8,8,'#4a7a2a'); P.rect(27,34,8,8,'#4a7a2a');                                                              // 녹색 다리
+  P.rect(10,18,28,18,'#5a6676'); P.rect(12,20,24,3,'#7a8696'); P.rect(10,33,28,3,'#3a4250');                            // 가슴 갑옷
+  P.rect(21,24,6,6,'#20262e'); P.rect(22,25,4,4,'#40e8ff'); P.px(23,26,'#d8ffff');                                       // 빛나는 심장
+  P.rect(13,25,5,2,'#40e8ff'); P.rect(30,25,5,2,'#40e8ff');
+  P.rect(4,19,7,7,'#6a7686'); P.rect(37,19,7,7,'#6a7686');                                                                // 어깨 판
+  P.rect(5,26,6,10,'#5a9a34'); P.rect(4,35,8,5,'#3a4250');                                                                // 왼팔(녹색) + 장갑
+  P.rect(37,26,6,7,'#5a9a34'); P.rect(36,31,12,6,'#2a3038'); P.rect(38,32,10,2,'#4a5260'); P.rect(46,31,2,6,'#40e8ff');  // 오른팔 + 총
+  P.ell(24,12,8,8,'#5a9a34'); P.rect(16,5,16,4,'#5a6676'); P.rect(15,8,18,2,'#3a4250');                                   // 머리 + 강철 투구
+  P.rect(19,11,3,2,'#ff3a2a'); P.rect(26,11,3,2,'#ff3a2a');                                                               // 빨간 눈
+  P.rect(20,16,8,2,'#2a4a14'); P.px(20,15,'#f0f0d8'); P.px(27,15,'#f0f0d8');                                              // 입 + 엄니
+  P.px(33,6,'#40e8ff'); P.px(33,7,'#40e8ff');
+});
+const ENEMY_SPR = {raider:RAIDER_SPR, wolf:WOLF, bandit:BANDIT, spear:SPEAR, troll:TROLL, golem:GOLEM_SPR, wolfking:WOLFKING, boss:FROST, shaman:SHAMAN, dummy:DUMMY};
 const ROCK_SPR = (w,h)=>makeSprite(w+2,h+2,P=>{ P.ell(1+w/2,1+h/2,w/2,h/2,'#5e5e5a'); P.ell(w/2,h/2,w/4,h/4,'#74746e'); });
 const BUSH = makeSprite(22,16,P=>{ P.ell(7,9,6,5,'#20401a'); P.ell(14,8,7,6,'#264c1e'); P.ell(11,5,5,4,'#2e5a24'); P.px(9,6,'#c03838'); P.px(15,9,'#c03838'); P.px(12,10,'#c03838'); });
 
@@ -1125,12 +1143,16 @@ function guideHtml(tab){
       <tr><th>트롤</th><td>느리지만 단단하고 아픔 (4웨이브부터)</td></tr></table>
     <p>웨이브가 오를수록 적 체력과 공격력이 늘어남.</p>
     <h3>보스 — 5웨이브마다 차례로</h3><table>
-      <tr><th>5 · 서리 거인</th><td>때릴 때 주변 바이킹에게도 절반 피해</td></tr>
+      <tr><th>5 · 서리 거인</th><td>때릴 때 주변 바이킹에게도 절반 피해<br>
+        <b>얼음 덩이</b>: ${ICE.cd}초마다 멀리 있는 바이킹 발밑에 하늘색 원 → ${ICE.delay}초 뒤 얼음이 떨어져 원 안 피해. 원 밖으로 비키기</td></tr>
       <tr><th>10 · 늑대 우두머리</th><td>빠름. 7초마다 울부짖어 늑대 3마리를 부름</td></tr>
-      <tr><th>15 · 늪 주술사</th><td>멀리서 구슬을 쏘면 맞은 자리 주변까지 피해. 8초마다 주변 적 체력 15% 회복</td></tr>
+      <tr><th>15 · 늪 주술사</th><td>멀리서 구슬을 쏘면 맞은 자리 주변까지 피해. 8초마다 주변 적 체력 15% 회복<br>
+        <b>독 늪</b>: ${SWAMP.cd}초마다 바이킹 발밑에 독 웅덩이 → ${SWAMP.time}초 동안 안에 있으면 느려지고 계속 피해</td></tr>
       <tr><th>20 · 돌 골렘</th><td><b>내려찍기</b>: ${GOLEM.slamCd}초마다 ${GOLEM.channel}초 정신 집중 (바닥에 주황 범위) → 반경 ${GOLEM.slamR} 안 피해 + ${GOLEM.stun}초 기절<br>
-        <b>속박 마법진</b>: ${GOLEM.zoneCd}초마다 바이킹 하나 발밑에 보라 마법진 → ${GOLEM.zoneDelay}초 뒤 안에 있으면 ${GOLEM.root}초 이동 불가 + 지속 피해. 피하려면 미리 나오기</td></tr></table>
-    <p>그다음은 다시 서리 거인부터, 더 강해져서 나옴. 보스는 기절·밀쳐내기·매수에 면역.</p>`; }
+        <b>속박 마법진</b>: ${GOLEM.zoneCd}초마다 바이킹 하나 발밑에 보라 마법진 → ${GOLEM.zoneDelay}초 뒤 안에 있으면 ${GOLEM.root}초 이동 불가 + 지속 피해. 피하려면 미리 나오기</td></tr>
+      <tr><th>25 · 우주 약탈자</th><td>첨단 갑옷과 총을 챙긴 녹색 괴물. 가까우면 주먹, 멀면 총을 쏨<br>
+        <b>충전 레이저</b>: ${RAIDER.laserCd}초마다 ${RAIDER.charge}초 충전 (하늘색 경고선) → 선 위 모두에게 큰 피해. 충전 중 선 밖으로 비키기</td></tr></table>
+    <p>그다음은 다시 서리 거인부터, 더 강해져서 나옴 (25·50·75…는 늘 우주 약탈자). 보스는 기절·밀쳐내기·매수에 면역.</p>`; }
   if(tab==='시스템') return `
     <h3>웨이브</h3><ul>
       <li>적이 맵 가장자리에서 밀려옴. 화면 밖 적은 가장자리에 빨간 점으로 보임</li>
@@ -1525,7 +1547,7 @@ function updMob(e,dt){
   if(e.kb){ kbStep(e,dt); return; }
   if(e.stunT>0) return; // 기절
   const foes = ally ? enemies : (boat?[boat]:heroes.filter(h=>!h.dead)).concat(allies);
-  if(!ally){ bossSkill(e,dt); if(e.type==='golem' && golemSkill(e,dt)) return; }
+  if(!ally){ bossSkill(e,dt); if(e.type==='golem' && golemSkill(e,dt)) return; if(e.type==='raider' && raiderSkill(e,dt)) return; }
   const tg=e.target;
   const bad = !tg || tg.dead || (tg.kind==='enemy')!==ally || (!ally && ((boat&&tg.kind==='hero')||(!boat&&tg.kind==='boat')));
   if(bad || e.retT<=0){ e.retT=1; e.target=nearest(foes,e,ally?400:1e9); }
@@ -1576,9 +1598,37 @@ function golemSkill(e,dt){
   }
   return false;
 }
+function raiderSkill(e,dt){
+  if(e.gunT===undefined){ e.gunT=1; e.laserT=RAIDER.laserFirst; e.chan=0; }
+  const foes=(boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies);
+  if(e.chan>0){ e.chan-=dt; return true; }   // 레이저 충전 중: 가만히 (발사는 updZones)
+  e.laserT-=dt; e.gunT-=dt;
+  if(e.laserT<=0){   // 충전 레이저: 그 순간 바이킹 쪽으로 방향을 정하고 충전. 경고선 안에서 비켜야 함
+    const tg=nearest(foes,e,RAIDER.laserLen);
+    if(tg){ e.laserT=RAIDER.laserCd; e.chan=RAIDER.charge; e.face=tg.x>e.x?1:-1; const ang=Math.atan2(tg.y-e.y,tg.x-e.x);
+      zones.push({kind:'laser', x:e.x, y:e.y-8, ang, len:RAIDER.laserLen, w:RAIDER.laserW, t:RAIDER.charge, max:RAIDER.charge, from:e, dmg:e.atk*RAIDER.laserMul, done:false});
+      sfx('charge'); texts.push({x:e.x,y:e.y-e.r-26,txt:'레이저 충전...',col:'#40e8ff',t:1.4,big:true}); return true; }
+    e.laserT=1;
+  }
+  if(e.gunT<=0){   // 총: 조금 떨어진 적을 쏨 (붙어 있으면 주먹)
+    const far=foes.filter(u=>{ const d=dist(u,e)-u.r-e.r; return d>RAIDER.gunMin && d<RAIDER.gunMax; });
+    if(far.length){ const t=nearest(far,e,1e9); e.gunT=RAIDER.gunCd; e.face=t.x>e.x?1:-1;
+      shots.push({kind:'bullet', x:e.x+e.face*22, y:e.y-6, t, from:e, dmg:e.atk*RAIDER.gunMul, spd:RAIDER.gunSpd}); sfx('sling'); }
+  }
+  return false;
+}
 function updZones(dt){
   for(const z of zones){
     z.t-=dt;
+    if(z.kind==='laser'){   // 충전 끝 → 선 위 모두에게 큰 피해, 잠깐 빔이 보임
+      if(!z.done && z.t<=0){ z.done=true; z.t=RAIDER.beamT; z.max=RAIDER.beamT; sfx('boom');
+        const cx=Math.cos(z.ang), cy=Math.sin(z.ang);
+        for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)){
+          const px=u.x-z.x, py=u.y-z.y, along=px*cx+py*cy, side=Math.abs(-px*cy+py*cx);
+          if(along>-u.r && along<z.len+u.r && side<z.w/2+u.r*0.5) hit(z.from,u,z.dmg); } }
+      else if(z.done && z.t<=0) z.gone=true;
+      continue;
+    }
     if(z.kind==='swamp'){   // 독 늪: 차오른 뒤(done) 안에 있으면 느려짐 + 0.5초마다 피해
       if(!z.done){ if(z.t<=0){ z.done=true; z.t=z.life; z.max=z.life; } continue; }
       if(z.t<=0){ z.gone=true; continue; }
@@ -2133,6 +2183,19 @@ function drawWorld(){
   // 골렘 마법진 (바닥)
   for(const z of zones){
     const now=performance.now()/1000;
+    if(z.kind==='laser'){   // 충전 중: 깜빡이며 차오르는 경고선 / 발사: 굵은 빔
+      const ex=z.x+Math.cos(z.ang)*z.len, ey=z.y+Math.sin(z.ang)*z.len;
+      ctx.save(); ctx.lineCap='butt';
+      if(!z.done){ const p=1-z.t/z.max;
+        ctx.globalAlpha=.18+.12*Math.sin(now*16); ctx.strokeStyle='#40e8ff'; ctx.lineWidth=z.w; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(ex,ey); ctx.stroke();
+        ctx.globalAlpha=.55; ctx.lineWidth=z.w*p; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(ex,ey); ctx.stroke();
+        ctx.globalAlpha=.9; ctx.strokeStyle='#d8ffff'; ctx.lineWidth=1.5; for(const sgn of [-1,1]){ const ox=-Math.sin(z.ang)*z.w/2*sgn, oy=Math.cos(z.ang)*z.w/2*sgn;
+          ctx.setLineDash([6,5]); ctx.beginPath(); ctx.moveTo(z.x+ox,z.y+oy); ctx.lineTo(ex+ox,ey+oy); ctx.stroke(); } ctx.setLineDash([]);
+      } else { const f=z.t/z.max;
+        ctx.globalAlpha=f; ctx.strokeStyle='#40e8ff'; ctx.lineWidth=z.w*1.2; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(ex,ey); ctx.stroke();
+        ctx.strokeStyle='#ffffff'; ctx.lineWidth=z.w*0.45; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(ex,ey); ctx.stroke(); }
+      ctx.restore(); ctx.globalAlpha=1; continue;
+    }
     if(z.kind==='swamp'){   // 독 늪: 차오르는 동안 옅게, 깔린 뒤엔 진한 초록 + 거품
       const p=z.done?1:1-z.t/z.max, fade=z.done?Math.min(1,z.t/0.4):1;
       ctx.save(); ctx.translate(z.x,z.y); ctx.scale(1,0.55);
@@ -2193,6 +2256,7 @@ function drawWorld(){
     else if(s.kind==='arrow') drawRot(ARROW_SET,s.x,s.y,ang);
     else if(s.kind==='orb'){ ctx.globalAlpha=.35+.15*Math.sin(performance.now()/90); drawMid(tintOf(ORB_P,'#a0ff60'),s.x,s.y,2); ctx.globalAlpha=1; drawMid(ORB_P,s.x,s.y); }
     else if(s.kind==='stone') drawMid(STONE_P,s.x,s.y);
+    else if(s.kind==='bullet'){ ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(ang); ctx.fillStyle='#40e8ff'; ctx.fillRect(-9,-2.5,14,5); ctx.fillStyle='#e8ffff'; ctx.fillRect(-2,-1.5,6,3); ctx.restore(); }   // 우주 약탈자 총알
     else drawRot(SPEAR_SET,s.x,s.y,ang);
   }
   for(const L of lines){
