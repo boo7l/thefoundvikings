@@ -88,7 +88,7 @@ const SKILLS = {
             E:{name:'보호막',    type:'instant', cd:15} },
   sword:  { Q:{name:'화살',      type:'unit',    cd:8,  range:350},
             W:{name:'광폭',      type:'instant', cd:25},
-            E:{name:'돌진베기',  type:'dir',     cd:6,  range:200, charges:2, gap:1} },   // 최대 2회 충전, 연달아 쓸 땐 1초 간격
+            E:{name:'돌진베기',  type:'dir',     cd:6,  range:210, charges:2, gap:1} },   // 최대 2회 충전, 연달아 쓸 땐 1초 간격
   sling:  { Q:{name:'박치기',    type:'unit',    cd:8,  range:180},
             W:{name:'장풍',      type:'dir',     cd:10,  range:Infinity},
             E:{name:'매수',      type:'unit',    cd:3,  range:200} }, // 장풍은 안 맞으면 맵 밖까지
@@ -97,8 +97,8 @@ const SKILLS = {
 };
 const BLOCK = { every:3, max:3, cut:0.75 };              // 1번 패시브 방패 막기: 3초마다 1회 충전(최대 3), 적에게 맞으면 1회 써서 그 피해 -75%
 const CHARGE_DR = { cut:0.2, time:3 };                  // 1번 Q 돌진: 쓴 뒤 3초 동안 1번이 받는 피해 -20%
-const GUARD  = { r:160, amount:100, time:6 };             // 1번 E 보호막: 반경, 막는 양(처음 값, 강화로 늘릴 수 있음), 유지 시간
-const BOW    = { min:2, max:4, refund:5, spd:620 };      // 2번 Q 화살: 적 체력이 가득이면 ×2, 낮을수록 커져 거의 0이면 ×4. 화살로 잡으면 대기시간 5초 줄어듦
+const GUARD  = { r:160, amount:120, time:6 };             // 1번 E 보호막: 반경, 막는 양(처음 값, 강화로 늘릴 수 있음), 유지 시간
+const BOW    = { min:2, max:4, refund:6, spd:620 };      // 2번 Q 화살: 적 체력이 가득이면 ×2, 낮을수록 커져 거의 0이면 ×4. 화살로 잡으면 대기시간 6초 줄어듦
 const FRENZY = { time:8, cap:15, add:0.3, life:0.25 };    // 2번 W 광폭: 시간, 최대, 맞힐 때마다 +, 흡혈 비율
 const SLASH  = { mul:2.5, spd:520, reach:20 };                        // 2번 E 돌진베기: 공격력 배수
 const PALM   = { mul:3.5, splashR:60, splash:0.5, spd:440 };// 3번 W 장풍: 배수, 주변 반경, 주변 피해 비율
@@ -696,7 +696,7 @@ function mkHero(d,i){
   return { ...d, r:d.r*SIZE, kind:'hero', x:WW/2-50+i*50, y:WH/2+(i===1?-20:10), maxHp:d.hp,
     cd:{Q:0,W:0,E:0}, atkT:0, order:null, queue:[], target:null, dead:false, face:1, swing:0, flash:0, walk:0,
     calmT:99, dash:null, frenzyT:0, frenzyCap:0, spinT:0, shieldHp:0, shieldT:0,
-    blk:d.id==='shield'?BLOCK.max:0, blkT:0, spinR:70, spinMul:3, splash:0.5, dashMul:4, slowT:0 };
+    blk:d.id==='shield'?BLOCK.max:0, blkT:0, spinR:75, spinMul:3, splash:0.5, dashMul:4, slowT:0 };
 }
 function mkEnemy(type,x,y){
   const d = ENEMY[type], n = wave-1;
