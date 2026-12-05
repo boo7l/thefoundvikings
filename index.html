@@ -1074,7 +1074,7 @@ function titleScreen(){
   const k=cv.clientWidth/W*PXS;   // 도트 한 칸 = 화면의 이 크기 (게임 화면과 같은 굵기)
   ov.innerHTML = `<div class="box title"><img src="${titleArt}" alt="길 찾는 바이킹" style="width:${Math.round(320*k)}px;image-rendering:pixelated;display:block;margin:0 auto 4px">
     <p>세 바이킹을 함께 움직여 끝없이 밀려오는 적을 막아내자.</p>
-    <p style="font-size:14px;color:#9a8a70">1번 파랑 방패 · 2번 초록 칼 · 3번 빨강 새총${best.score?` &nbsp;|&nbsp; 최고 기록: 점수 ${best.score.toLocaleString()} (웨이브 ${best.wave})`:''}</p>
+    <p style="font-size:14px;color:#9a8a70">1번 파랑 방패 · 2번 초록 칼 · 3번 빨강 새총</p>
     <div><button class="go" onclick="startGame()">시작</button>
     <button class="go" style="background:#4a6a30" onclick="startPractice()">연습</button></div>
     <div><button class="go go2" onclick="showGuide('조작',titleScreen)">가이드</button>
