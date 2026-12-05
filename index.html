@@ -1022,7 +1022,7 @@ function pauseScreen(){
   lockOff();
   ov.innerHTML = `<div class="box"><h2>일시정지</h2>${optHtml()}
     <button class="go" onclick="resume()">계속 (P)</button>
-    ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button> <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''}
+    ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button>'+(PRACTICE_BOSS?' <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''):''}
     <button class="go go2" onclick="showGuide('조작',pauseScreen)">가이드</button>
     <button class="go go2" onclick="goTitle()">메인 메뉴</button></div>`;
   ov.style.display='flex';
@@ -1210,6 +1210,7 @@ function drawResetBtn(){
 }
 // 연습: 일시정지(P) → [보상 고르기]에서 원하는 보상을 몇 번이든 바로 받음 (한 번만인 레어는 한 번)
 // 연습: 일시정지 → [보스 부르기]에서 보스를 골라 세움. 세기는 그 보스가 원래 나오는 웨이브 기준
+const PRACTICE_BOSS=false;   // 연습 [보스 부르기] 단추 보이기 (2026-12-05 숨김, 기능은 남겨 둠)
 function bossWaveOf(k){ const i=BOSS_ORDER.indexOf(k); return (i+1)*5; }
 function practiceBossScreen(){ sfx('click');
   const alive=enemies.filter(e=>!e.dead && e.boss && e.kind==='enemy').length;
