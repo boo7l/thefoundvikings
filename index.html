@@ -773,9 +773,9 @@ const UPG = [
   {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, f:()=>{mods.boatShots=2;}},
   {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, f:()=>{mods.holy=true;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
-  {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.5초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
+  {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.4초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
 ];
-const MOMENTUM = 0.5;   // 레어 보상 전투의 여세: 일반 공격 1번마다 Q·W·E 대기시간 -0.5초
+const MOMENTUM = 0.4;   // 레어 보상 전투의 여세: 일반 공격 1번마다 Q·W·E 대기시간 -0.4초
 const RARE_CHANCE = 0.05, RARE_FROM = 5;   // RARE_FROM: 이 웨이브를 깬 뒤 보상부터 레어가 나올 수 있음   // 보상 카드 한 장이 레어로 나올 확률 (아직 안 고른 레어가 있을 때)
 let upTaken = new Set();    // 한 번만 고를 수 있는 보상 중 이미 고른 것 h.armor=Math.min(0.7,h.armor+0.1);}},
 let upOpen=false; // [보상 선택]을 눌러야 true (숫자키로 실수 선택 방지)
@@ -2509,7 +2509,6 @@ function drawHUD(){
     if(h.rootT>0) st.push(['속박','#d8a0ff']);
     if(h.shieldT>0&&h.shieldHp>0) st.push(['보호막','#bff2ff']);
     if(h.frenzyT>0) st.push(['광폭','#ff7a60']);
-    if(h.order&&h.order.type==='hold') st.push(['위치 고수','#ccc']);
     ctx.font='11px Galmuri11'; ctx.textAlign='left'; let sx=c.x+48;
     for(const [t,col] of st){ ctx.fillStyle=col; ctx.fillText(t,sx,c.y+56); sx+=ctx.measureText(t).width+8; }
     // 기술 준비 점 3개 (자세한 건 선택했을 때 아이콘 칸에)
