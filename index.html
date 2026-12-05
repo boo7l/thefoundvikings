@@ -2508,11 +2508,12 @@ function drawHUD(){
     if(h.stunT>0) st.push(['기절','#ffe08a']);
     if(h.rootT>0) st.push(['속박','#d8a0ff']);
     if(h.shieldT>0&&h.shieldHp>0) st.push(['보호막','#bff2ff']);
-    if(h.frenzyT>0) st.push(['광폭','#ff7a60']);
+    if(h.frenzyT>0) st.push(['광폭 '+h.frenzyT.toFixed(1)+'초','#ff7a60']);   // 2번 광폭 남은 시간
     ctx.font='11px Galmuri11'; ctx.textAlign='left'; let sx=c.x+48;
     for(const [t,col] of st){ ctx.fillStyle=col; ctx.fillText(t,sx,c.y+56); sx+=ctx.measureText(t).width+8; }
     // 기술 준비 점 3개 (자세한 건 선택했을 때 아이콘 칸에)
     KEYS(h).forEach((k,j)=>{ circ(c.x+52+j*14,c.y+68,4,cdView(h,k).cd<=0?'#ffe08a':'#4a3a28','#111',1); });
+    if(h.id==='sling' && !h.dead){ ctx.font='11px Galmuri11'; ctx.textAlign='right'; ctx.fillStyle='#000'; ctx.fillText('동전 '+coins,c.x+c.w-7,c.y+57); ctx.fillStyle=coins>=BRIBE.cost?'#ffd040':'#a08a60'; ctx.fillText('동전 '+coins,c.x+c.w-8,c.y+56); }   // 3번 동전 (매수 가능하면 금색)
     if(h.id==='shield') for(let j=0;j<BLOCK.max;j++){ const x=c.x+c.w-10-(BLOCK.max-1-j)*8; ctx.fillStyle='#111'; ctx.fillRect(x-3,c.y+65,7,7); ctx.fillStyle=j<h.blk?'#9ec8ff':'#2e3a4a'; ctx.fillRect(x-2,c.y+66,5,5); }   // 방패 막기 남은 횟수 (오른쪽 아래 파란 칸)
     if(h.dead){ ctx.fillStyle='rgba(0,0,0,.65)'; ctx.fillRect(c.x,c.y,c.w,c.h); ctx.fillStyle='#ff8a7a'; ctx.font='14px Galmuri11'; ctx.textAlign='center'; ctx.fillText('쓰러짐', c.x+c.w/2, c.y+c.h/2+5); }
   });
