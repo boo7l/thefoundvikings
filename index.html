@@ -79,8 +79,8 @@ const HEROES = [
 // 레어 보상 '늑대인간'으로 생기는 4번 동료 (1웨이브 기준 값, 얻을 때 웨이브 성장·'모두' 보상만큼 올려서 시작)
 const WERE_DEF = { id:'were', name:'4번', role:'늑대인간', color:'#8a6a4a', dark:'#4a3420', r:15,
     hp:280, atk:16, range:40, rate:1.2, speed:90, armor:0 };
-// 늑대인간 기술: Q 돌진 (방향으로 80, 지나간 적 모두 ×2.5, 준 피해 50% 회복) / W 도약 (찍은 곳까지 최대 200 뛰어 착지 반경 70 ×2)
-const WERE = { qMul:2.5, qHeal:0.5, qSpd:400, wMul:2, wR:70, leapT:0.45, leapH:36 };
+// 늑대인간 기술: Q 돌진 (방향으로 80, 지나간 적 모두 ×2.5, 준 피해 50% 회복) / W 도약 (찍은 곳까지 최대 200 뛰어 착지 반경 70 ×2, 준 피해 50% 회복)
+const WERE = { qMul:2.5, qHeal:0.5, qSpd:400, wMul:2, wR:70, wHeal:0.5 /* 도약 준 피해의 50% 회복 */, leapT:0.45, leapH:36 };
 // 스킬 종류: instant = 바로 / unit = 적을 찍음(사거리까지 걸어가서 씀) / dir = 방향을 찍음(바로 씀)
 const SKILLS = {
   shield: { Q:{name:'돌진',      type:'unit',    cd:8,  range:120},
@@ -135,13 +135,13 @@ const ENEMY = {
   boss:     { name:'서리 거인',     hp:1300, atk:30, range:35,  rate:1.6, speed:45, r:28, cost:0, boss:true },
   wolfking: { name:'늑대 우두머리', hp:1000, atk:25, range:23,  rate:0.9, speed:95, r:22, cost:0, boss:true },
   dummy:    { name:'허수아비',      hp:500,  atk:0,  range:0,   rate:99,  speed:40, r:13, cost:0 },  // 연습용
-  shaman:   { name:'늪 주술사',     hp:900,  atk:24, range:210, rate:1.5, speed:60, r:20, cost:0, boss:true, ranged:true },
+  shaman:   { name:'늪 주술사',     hp:900,  atk:24, range:210, rate:1.5, speed:65, r:20, cost:0, boss:true, ranged:true },
 };
 ENEMY.golem = { name:'돌 골렘', hp:1550, atk:32, range:30, rate:1.5, speed:50, r:30, cost:0, boss:true };
 // 골렘 기술: 내려찍기 = 1.5초 집중 후 주변 범위 피해 + 2초 기절 (10초마다)
 //            속박 마법진 = 바이킹 하나 발밑에, 2초 뒤 안에 있으면 3초 이동 불가 + 지속 피해 (15초마다)
 const GOLEM = { slamCd:10, channel:1.5, slamR:110, slamMul:1.5, stun:2,
-                zoneCd:15, zoneDelay:2, zoneR:60, root:3, dotMul:0.6 /* 1초당 공격력 × 0.6 */, zoneRange:600 /* 이 거리 안 바이킹만 노림 */ };
+                zoneCd:15, zoneDelay:2.5, zoneR:60, root:3, dotMul:0.6 /* 1초당 공격력 × 0.6 */, zoneRange:600 /* 이 거리 안 바이킹만 노림 */ };
 // 우주 약탈자 (25웨이브마다): 녹색 괴물 + 첨단 갑옷 + 총. 가까우면 주먹, 멀면 총, 가끔 충전 레이저
 ENEMY.raider = { name:'우주 약탈자', hp:1800, atk:35, range:40, rate:1.3, speed:65, r:26, cost:0, boss:true };
 const RAIDER = { gunCd:1, gunMin:70, gunMax:330, gunMul:0.5, gunSpd:560, shootSlow:0.5 /* 총 거리 안에 적이 있으면(사격 중) 이동 속도 × */,
@@ -150,7 +150,7 @@ const BOSS_ORDER = ['boss','wolfking','shaman','golem','raider'];
 // 서리 거인 얼음 덩이: 멀리 있는 바이킹 발밑을 노려 던짐. 떨어질 곳을 미리 원으로 보여 줌
 // 늪 주술사 독 늪: 바이킹 하나 발밑에 독 웅덩이. 잠깐 차오른 뒤 몇 초 동안 안에 있으면 느려지고 계속 피해
 const SWAMP = { cd:10, first:5, r:75, form:0.8, time:5, dot:0.4 /* 1초당 공격력 × 0.4 */, slow:0.4 };
-const ICE = { cd:6, first:4, minR:120, maxR:450, r:55, delay:1.2, mul:1.2, slow:0.4, slowT:2 };   // slow: 맞으면 이동 속도 -40%, slowT초
+const ICE = { cd:6, first:4, minR:120, maxR:450, r:55, delay:1.5, mul:1.2, slow:0.4, slowT:2 };   // slow: 맞으면 이동 속도 -40%, slowT초
 let zones=[];   // 바닥 마법진
 
 // =====================================================
@@ -1228,7 +1228,7 @@ function guideHtml(tab){
     <p style="color:#c8b898;font-size:13px">1웨이브 기준 값. 합류할 때 그동안의 웨이브 성장과 '모두' 보상만큼 올라서 시작하고, 이후에도 같이 받음.</p>
     <h3>회복</h3><p>매초 최대 체력의 ${n(pc(REGEN.were.still))} 회복.</p>
     ${sk('Q',s.Q,`<p>${n(s.Q.range)}만큼 돌진해 맞은 적 모두에게 공격력의 ${n(WERE.qMul+'배')} 피해. 준 피해의 ${n(pc(WERE.qHeal))}만큼 체력 회복.</p>`)}
-    ${sk('W',s.W,`<p>찍은 곳으로 뛰어올라 (최대 ${n(s.W.range)}) 착지한 자리 반경 ${n(WERE.wR)} 안 적 모두에게 공격력의 ${n(WERE.wMul+'배')} 피해.</p>`)}
+    ${sk('W',s.W,`<p>찍은 곳으로 뛰어올라 (최대 ${n(s.W.range)}) 착지한 자리 반경 ${n(WERE.wR)} 안 적 모두에게 공격력의 ${n(WERE.wMul+'배')} 피해. 준 피해의 ${n(Math.round(WERE.wHeal*100)+'%')} 회복.</p>`)}
     <h3>규칙</h3><ul><li>쓰러지면 사라짐 (웨이브가 끝나도, 부활로도 안 살아남). 이후 보상에 다시 나올 수 있음</li>
       <li>살아 있는 동안엔 보상에 안 나옴</li><li>있는 동안엔 4 = 늑대인간, 5 = 모두 선택</li></ul>`; }
   if(tab==='공용·궁극기') return `
@@ -1599,7 +1599,8 @@ function updHero(h,dt){
     const J=h.leap; J.t+=dt; const p=Math.min(1,J.t/WERE.leapT);
     h.x=J.sx+(J.tx-J.sx)*p; h.y=J.sy+(J.ty-J.sy)*p; h.moving=true;
     if(p>=1){ h.leap=null; h.atkT=Math.max(h.atkT,0.3);
-      for(const e of enemies) if(!e.dead && dist(h,e)-e.r<WERE.wR) hit(h,e,h.atk*WERE.wMul);
+      let dealt=0; for(const e of enemies) if(!e.dead && dist(h,e)-e.r<WERE.wR){ const b=e.hp; hit(h,e,h.atk*WERE.wMul); dealt+=Math.max(0,b-Math.max(0,e.hp)); }
+      const heal=Math.min(h.maxHp-h.hp, dealt*WERE.wHeal); if(heal>=1){ h.hp+=heal; texts.push({x:h.x,y:h.y-h.r-22,txt:'+'+Math.round(heal),col:'#7dff9a',t:.8}); }
       fx.push({type:'ring',x:h.x,y:h.y,r:WERE.wR,col:'#e0c090',t:.35,max:.35}); burst(h.x,h.y,'#b8a890',16); sfx('boom'); }
     return;
   }
@@ -1853,7 +1854,7 @@ function bossSkill(e,dt){
   } else if(e.type==='shaman'){  // 8초마다 반경 200 안 적 회복 (자신은 조금)
     e.skillT=8; sfx('heal');
     fx.push({type:'ring',x:e.x,y:e.y,r:200,col:'#9cff8a',t:.6,max:.6});
-    for(const o of enemies) if(!o.dead && dist(o,e)<200) o.hp=Math.min(o.maxHp, o.hp+o.maxHp*(o===e?0.05:0.15));
+    for(const o of enemies) if(!o.dead && dist(o,e)<200) o.hp=Math.min(o.maxHp, o.hp+o.maxHp*(o===e?0.08:0.15));   // 자신 8% (수치표)
   }
 }
 
@@ -2752,7 +2753,7 @@ function skillTip(h,k){
     'sling.Q':`적에게 돌진해 ${A(h.dashMul)} 피해. 맞은 적은 100 밀려나고 1초 기절. 밀려난 적에게 맞은 적도 ${A(RAM_BUMP)} 피해. 보스는 피해만.`,
     'sling.E':`동전 ${BRIBE.cost}개로 적을 우리 편으로 만듦 (지금 ${coins}개). 보스 불가, 한 번에 ${BRIBE.allies}마리까지. 동전은 바이킹이 적을 잡을 때마다 +1.`,
     'were.Q':`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(WERE.qMul)} 피해 (공격력 ×${WERE.qMul}). 준 피해의 ${WERE.qHeal*100}%만큼 체력 회복.`,
-    'were.W':`찍은 곳으로 뛰어올라 (최대 ${s.range}) 착지한 자리 반경 ${WERE.wR} 안 적 모두에게 ${A(WERE.wMul)} 피해 (공격력 ×${WERE.wMul}).`,
+    'were.W':`찍은 곳으로 뛰어올라 (최대 ${s.range}) 착지한 자리 반경 ${WERE.wR} 안 적 모두에게 ${A(WERE.wMul)} 피해 (공격력 ×${WERE.wMul}). 준 피해의 ${Math.round(WERE.wHeal*100)}% 회복.`,
     'sling.W':`찍은 방향으로 붉은 장풍 (사거리 제한 없음). 처음 맞은 적에게 ${A(PALM.mul)}, 주변 반경 ${PALM.splashR} 적에게 ${A(PALM.mul*PALM.splash)} 피해.`,
   }[h.id+'.'+k];
   const how = s.type==='instant'?'누르면 바로':s.type==='unit'?`적을 찍어서 · 사거리 ${s.range} (멀면 걸어감)`:'방향을 찍어서';
