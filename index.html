@@ -545,10 +545,35 @@ const BERSERKER_SPR = makeSprite(26,30,P=>{   // 광전사: 맨몸, 빨간 머�
   P.line(20,22,22,12,'#6a4422'); P.rect(21,10,4,4,'#c8ccd4'); P.px(24,14,'#c8ccd4');   // 오른손 도끼
   P.line(6,22,3,13,'#6a4422'); P.rect(1,11,4,4,'#c8ccd4');                               // 왼손 도끼
 });
-const TREE_SPR = makeSprite(30,40,P=>{   // 나무: 둥근 잎 덩이 + 줄기
-  P.rect(13,28,5,10,'#5a3a1e'); P.rect(13,28,2,10,'#6e4a26'); P.rect(10,37,11,2,'#3a2414');
-  P.ell(15,17,13,12,'#1f4a1a'); P.ell(15,15,12,11,'#2e6a22'); P.ell(11,11,6,5,'#3e8a2c'); P.ell(19,19,5,4,'#2a5e1e'); P.px(9,9,'#5aa83a'); P.px(10,8,'#5aa83a');
+const TREE_SPR = makeSprite(34,44,P=>{   // 나무: 울퉁불퉁한 잎 덩이 여러 개 + 갈라진 줄기·뿌리
+  // 줄기·뿌리
+  P.rect(15,28,5,13,'#5a3a1e'); P.rect(15,28,2,13,'#734c28'); P.line(14,40,11,42,'#4a2e16'); P.line(20,40,23,42,'#4a2e16'); P.rect(12,41,11,1,'#3a2414');
+  P.line(17,31,12,26,'#5a3a1e',2); P.line(18,30,23,25,'#5a3a1e',2);   // 가지
+  // 잎 덩이 (어두운 바탕 → 중간 → 밝은 순)
+  const D='#1c4418', M='#2c6a22', L='#46923a', H='#6cb84e';
+  for(const [x,y,rx,ry] of [[10,20,7,6],[24,20,7,6],[17,13,9,7],[9,12,5,5],[25,12,5,5],[17,25,8,4],[17,6,6,4]]) P.ell(x,y,rx,ry,D);
+  for(const [x,y,rx,ry] of [[10,19,5.5,4.5],[24,19,5.5,4.5],[17,12,7.5,5.5],[9,11,4,4],[25,11,4,4],[17,23,6,3],[17,6,4.5,3]]) P.ell(x,y,rx,ry,M);
+  for(const [x,y,rx,ry] of [[9,17,3,2.5],[22,17,3,2.5],[15,9,4,3],[8,9,2,2],[23,9,2.5,2],[16,4,2.5,1.6]]) P.ell(x,y,rx,ry,L);
+  for(const [x,y] of [[8,16],[9,15],[14,8],[15,7],[16,7],[21,16],[22,15],[7,8],[22,8],[15,3]]) P.px(x,y,H);
+  for(const [x,y] of [[3,14],[31,15],[4,21],[30,22],[11,4],[23,5],[6,25],[28,26]]) P.px(x,y,D);   // 삐죽 나온 잎
+  for(const [x,y] of [[13,16],[20,21],[11,22],[24,14],[18,18]]) P.px(x,y,D);                    // 잎 사이 그늘
 });
+// 연못: 연못마다 크기에 맞춘 도트 그림 (모양 조금씩 다름)
+function pondSprite(o){
+  const w=Math.round(o.r*2/PXS)+6, h=Math.round(o.ry*2/PXS)+6, cx=w/2, cy=h/2, rx=w/2-3, ry=h/2-3;
+  const J=()=>0.8+Math.random()*0.3;   // 모양이 연못마다 조금씩 다르게
+  const blobs=[[0,0,0.72,0.8],[-0.45,0.2,0.5,0.62],[0.42,-0.15,0.55,0.7],[0.15,0.4,0.6,0.5],[-0.2,-0.4,0.5,0.45]].map(([dx,dy,sx,sy])=>[cx+dx*rx,cy+dy*ry,rx*sx*J(),ry*sy*J()]);
+  return makeSprite(w,h,P=>{
+    for(const [x,y,a,b] of blobs) P.ell(x,y,a+1.5,b+1.2,'#4a6a2a');   // 물가 풀
+    for(const [x,y,a,b] of blobs) P.ell(x,y,a+0.5,b+0.4,'#6a5634');   // 진흙 테두리
+    for(const [x,y,a,b] of blobs) P.ell(x,y,a-0.5,b-0.5,'#1e3e64');   // 깊은 물
+    for(const [x,y,a,b] of blobs) P.ell(x,y+0.6,(a-0.5)*0.78,(b-0.5)*0.7,'#2c5a8c');
+    P.ell(cx-rx*0.15,cy+ry*0.1,rx*0.45,ry*0.35,'#3a72a8');
+    for(let i=0;i<4;i++){ const yy=Math.round(cy-ry*0.35+i*ry*0.25), xx=Math.round(cx-rx*0.5+((i*7)%5)*rx*0.18); P.rect(xx,yy,Math.max(2,Math.round(rx*0.22)),1,'#8cc4ec'); }   // 반짝임
+    const lx=Math.round(cx+rx*0.35), ly=Math.round(cy+ry*0.2); P.ell(lx,ly,2.2,1.4,'#4e8a34'); P.px(lx+1,ly,'#2c5a8c');   // 연잎
+    for(const [fx,fy] of [[-0.75,-0.35],[-0.82,-0.1],[0.7,0.5]]){ const x0=Math.round(cx+fx*rx), y0=Math.round(cy+fy*ry); P.rect(x0,y0-3,1,4,'#5a7a2a'); P.px(x0,y0-4,'#8a6a3a'); }   // 물가 갈대
+  },{noShade:true});
+}
 const ROCK_BIG = makeSprite(30,20,P=>{   // 큰 바위
   P.ell(15,11,14,8.5,'#3e3e3c'); P.ell(14,10,13,7.5,'#6a6a64'); P.ell(11,7,7,4,'#84847c'); P.px(8,5,'#a0a096'); P.px(9,5,'#a0a096'); P.line(18,9,22,13,'#4e4e4a');
 });
@@ -2245,7 +2270,7 @@ const enemyTop = e=> e.y+e.r*0.8 - (ENEMY_SPR[e.type]||WOLF).height*PXS;
 
 function drawObst(o,units){
   shadowPix(o.x,o.y+o.ry*0.4,o.r*1.1,o.ry*0.7);
-  const spr=o.k==='tree'?TREE_SPR:ROCK_BIG, sc=o.k==='tree'?1.6:o.r/17;
+  const spr=o.k==='tree'?TREE_SPR:ROCK_BIG, sc=o.k==='tree'?1.45:o.r/17;
   // 나무 뒤에 누가 있으면 잎을 반쯤 비침
   const behind = o.k==='tree' && units.some(u=>!u.obst && u.y<o.y && u.y>o.y-100 && Math.abs(u.x-o.x)<40);
   if(behind) ctx.globalAlpha=.55;
@@ -2337,13 +2362,11 @@ function drawWorld(){
   }
   // 연못 (바닥)
   for(const o of obst) if(o.k==='pond'){
-    ctx.save(); ctx.translate(o.x,o.y);
-    ctx.fillStyle='#3a5a2a'; ctx.beginPath(); ctx.ellipse(0,2,o.r+5,o.ry+4,0,0,7); ctx.fill();
-    ctx.fillStyle='#24486e'; ctx.beginPath(); ctx.ellipse(0,0,o.r,o.ry,0,0,7); ctx.fill();
-    ctx.fillStyle='#3a6a9a'; ctx.beginPath(); ctx.ellipse(-o.r*0.1,-o.ry*0.15,o.r*0.8,o.ry*0.7,0,0,7); ctx.fill();
-    const t=performance.now()/900; ctx.fillStyle='#9ccaf0';
-    for(let i=0;i<3;i++){ const k=(t+i*0.33)%1; ctx.globalAlpha=Math.sin(k*Math.PI)*.8; ctx.fillRect(Math.round((i-1)*o.r*0.4-6),Math.round((i%2?-1:1)*o.ry*0.3),12,2); }
-    ctx.globalAlpha=1; ctx.restore();
+    if(!o.spr) o.spr=pondSprite(o);
+    drawMid(o.spr,o.x,o.y);
+    const t=performance.now()/900; ctx.fillStyle='#bfe2fa';
+    for(let i=0;i<3;i++){ const k=(t+i*0.33)%1; ctx.globalAlpha=Math.sin(k*Math.PI)*.7; ctx.fillRect(Math.round(o.x+(i-1)*o.r*0.4-3*PXS),Math.round(o.y+(i%2?-1:1)*o.ry*0.3),Math.round(5*PXS),Math.round(PXS)); }
+    ctx.globalAlpha=1;
   }
   // 골렘 마법진 (바닥)
   for(const z of zones){
