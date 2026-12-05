@@ -117,7 +117,7 @@ const ENEMY_GROW = { hp:0.05, atk:0.05 };
 const ARCHER = { from:6, close:120 /* 이보다 가까우면 물러남 */ };
 const SHIELDMAN = { from:7, cut:0.6 /* 앞(바라보는 쪽)에서 온 피해 -60% */ };
 const BOMBER = { from:8, fuse:0.8, r:70, mul:1 /* 공격력 × */ };
-const BERSERK = { from:9, at:0.5, rate:0.6 /* 공격 간격 × */, speed:1.4 };
+const BERSERK = { from:11, w0:0.3, wAdd:0.15 /* 등장 비중: 처음 30%, 웨이브마다 +15%p (16웨이브부터 다른 적과 같음) */, at:0.5, rate:0.6 /* 공격 간격 × */, speed:1.4 };
 const SIZE = 1.3; // 유닛 크기 배율 (바이킹·적·롱보트 모두)
 
 // 적 설정
@@ -129,7 +129,7 @@ const ENEMY = {
   archer:   { name:'궁수',   hp:40,   atk:8,  range:260, rate:2.0, speed:70,  r:11, cost:2, ranged:true },   // 6웨이브부터. 가까이 오면 물러남
   shieldman:{ name:'방패병', hp:110,  atk:8,  range:20,  rate:1.3, speed:50,  r:13, cost:3 },                // 7웨이브부터. 앞에서 오는 피해 줄임
   bomber:   { name:'폭탄병', hp:35,   atk:30, range:22,  rate:9,   speed:95,  r:11, cost:2 },                // 8웨이브부터. 붙으면 잠깐 뒤 터짐
-  berserker:{ name:'광전사', hp:90,   atk:11, range:20,  rate:1.0, speed:80,  r:12, cost:3 },                // 9웨이브부터. 체력 반 아래면 빨라짐
+  berserker:{ name:'광전사', hp:90,   atk:11, range:20,  rate:1.0, speed:80,  r:12, cost:3 },                // 11웨이브부터. 체력 반 아래면 빨라짐
   // 보스 (5웨이브마다 차례로)
   boss:     { name:'서리 거인',     hp:1300, atk:30, range:35,  rate:1.6, speed:45, r:28, cost:0, boss:true },
   wolfking: { name:'늑대 우두머리', hp:1000, atk:25, range:23,  rate:0.9, speed:95, r:22, cost:0, boss:true },
@@ -777,7 +777,10 @@ function waveList(n){
   while(budget>0){
     const ok = pool.filter(t=>ENEMY[t].cost<=budget);
     if(!ok.length) break;
-    const t = ok[Math.random()*ok.length|0]; L.push(t); budget-=ENEMY[t].cost;
+    // 뽑을 비중: 광전사는 처음 나오는 웨이브에 30%로 시작해 웨이브마다 +15%p (슬슬 늘어남), 나머지는 1
+    const wt = t => t==='berserker' ? Math.min(1, BERSERK.w0 + BERSERK.wAdd*(n-BERSERK.from)) : 1;
+    let sum=0; for(const x of ok) sum+=wt(x); let pick=Math.random()*sum, t=ok[ok.length-1];
+    for(const x of ok){ pick-=wt(x); if(pick<=0){ t=x; break; } } L.push(t); budget-=ENEMY[t].cost;
   }
   return L;
 }
