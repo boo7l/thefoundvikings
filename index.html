@@ -735,7 +735,7 @@ function nextWave(){
   lockOn();
 }
 function endWave(){
-  waveActive=false; if(boat) endBoat(); bgmSet('calm');
+  waveActive=false; if(boat) endBoat();   // 보상 고를 때도 그 웨이브 곡 계속
   lastBonus=null;
   if(!practice){ const left=Math.max(0,wavePar-waveTime), b=Math.round(left*wave*SCORE.timePer); score+=b; lastBonus={b, t:waveTime, par:wavePar}; }
   // 웨이브를 깰 때마다 바이킹 기본 성장: 최대 체력·공격력 +3% (곱해서 쌓임)
@@ -862,6 +862,7 @@ function audioInit(){
   noiseBuf=ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
   applyVol();
+  if(state==='title'){ bgmSet('calm'); bgmStart(); }
 }
 function applyVol(){ if(!ac) return; sfxGain.gain.value=opt.sfx?0.45:0; bgmGain.gain.value=opt.bgm?0.2:0; }
 const mf = m=>440*Math.pow(2,(m-69)/12);
@@ -915,7 +916,7 @@ function sfx(n){
   sfxLast[n]=now; SFX[n]();
 }
 // 배경음 3곡 (모두 직접 지은 가락, 8마디 반복, 8분음표 단위 — '-'는 늘이기, 0은 쉼)
-//  calm: 웨이브 사이(보상 고르기) · wave: 보통 웨이브 (박자감) · boss: 보스 웨이브 (더 빠름)
+//  calm: 메인 메뉴 · wave: 보통 웨이브 (박자감) · boss: 보스 웨이브 (더 빠름). 보상 고를 때는 그 웨이브 곡 계속
 const BGM = {
   calm: { bpm:126, lead:'square', bass:'pat', drum:'calm',
     mel:[69,'-',74,72,69,'-',67,69, 65,'-',64,62,64,'-',0,0, 69,'-',74,72,69,'-',72,74, 76,'-',74,72,74,'-','-',0,
@@ -995,6 +996,7 @@ function pauseScreen(){
 }
 function resume(){ ov.style.display='none'; state='play'; lockOn(); }
 function titleScreen(){
+  bgmSet('calm'); bgmStart();   // 메인 메뉴 곡 (소리가 아직 안 켜졌으면 첫 클릭 때 audioInit에서 켬)
   if(!titleArt) titleArt=makeTitleArt().toDataURL();
   const k=cv.clientWidth/W*PXS;   // 도트 한 칸 = 화면의 이 크기 (게임 화면과 같은 굵기)
   ov.innerHTML = `<div class="box title"><img src="${titleArt}" alt="길 찾는 바이킹" style="width:${Math.round(320*k)}px;image-rendering:pixelated;display:block;margin:0 auto 4px">
