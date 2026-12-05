@@ -161,7 +161,7 @@ const W = 1067, H = 600, FH = 510;     // 게임 좌표 크기 (16:9), 전장 �
 const RS = 1920/W;                     // 실제로 그리는 해상도 1920×1080 = 게임 좌표 × RS
 const WW = 1600, WH = 1000;            // 맵 크기
 // 이동 방해 요소: 새 게임마다 무작위 자리 (가운데 출발 자리·가장자리는 비움). 투사체는 그냥 지나감
-const OBST = { tree:4, rock:4, pond:2, treeR:18, rockR:[20,30], pondR:[45,60], center:230, edge:110, gap:70 };
+const OBST = { tree:4, rock:4, pond:2, treeR:18, rockR:[20,30], pondR:[32,85], center:230, edge:110, gap:70 };
 // 보스 웨이브 증원: 보스가 살아 있는 동안 every초마다 n마리, 살아 있는 증원은 최대 max (점수 없음)
 const BOSS_ADDS = { every:8, n:3, max:6 };
 let obst=[], clock=0, addT=0;
@@ -559,6 +559,27 @@ const TREE_SPR = makeSprite(34,44,P=>{   // 나무: 울퉁불퉁한 잎 덩이 �
   for(const [x,y] of [[13,16],[20,21],[11,22],[24,14],[18,18]]) P.px(x,y,D);                    // 잎 사이 그늘
 });
 // 연못: 연못마다 크기에 맞춘 도트 그림 (모양 조금씩 다름)
+function rockSprite(o){   // 바위: 각진 윤곽(꼭짓점 무작위) + 면 3개(밝은 윗면·중간·어두운 오른쪽) + 틈·이끼
+  const w=Math.round(o.r*2/PXS)+4, h=Math.round(o.r*1.4/PXS)+4, cx=w/2, cy=h*0.58, rx=w/2-2, ry=h*0.42-1;
+  const N=9, pts=[]; for(let i=0;i<N;i++){ const t=i/N*Math.PI*2+Math.random()*0.3, k=0.78+Math.random()*0.25, kt=Math.sin(t)<0?(0.85+Math.random()*0.35):1;
+    pts.push([cx+Math.cos(t)*rx*k, cy+Math.sin(t)*ry*k*kt]); }
+  const inside=(x,y,P)=>{ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const [xi,yi]=P[i],[xj,yj]=P[j]; if(((yi>y)!==(yj>y)) && x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } return c; };
+  const top=pts.map(([x,y])=>[cx-rx*0.12+(x-cx)*0.62, cy-ry*0.32+(y-cy)*0.5]);   // 윗면 (작게, 위로)
+  const ridge=cx+rx*(0.15+Math.random()*0.2);
+  return makeSprite(w,h,P=>{
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const px=x+.5, py=y+.5; if(!inside(px,py,pts)) continue;
+      let col = px>ridge+(py-cy)*0.4 ? '#4e4e49' : '#6c6c65';            // 오른쪽 면 어둡게
+      if(inside(px,py,top)) col = px>ridge+(py-cy)*0.4 ? '#7e7e76' : '#94948a';   // 윗면 밝게
+      if(py>cy+ry*0.55) col='#44443f';                                   // 아래 그늘
+      P.px(x,y,col); }
+    // 갈라진 틈
+    let x=Math.round(cx-rx*0.25), y=Math.round(cy-ry*0.2);
+    for(let i=0;i<Math.round(ry*0.9);i++){ P.px(x,y,'#30302c'); x+=Math.random()<.4?(Math.random()<.5?-1:1):0; y+=1; }
+    // 이끼·밝은 점
+    for(let i=0;i<5;i++){ const mx=Math.round(cx+(Math.random()-.6)*rx), my=Math.round(cy+ry*(0.1+Math.random()*0.4)); if(inside(mx+.5,my+.5,pts)) P.px(mx,my,'#5e7e3c'); }
+    for(let i=0;i<3;i++){ const mx=Math.round(cx-rx*0.3+Math.random()*rx*0.4), my=Math.round(cy-ry*0.45+Math.random()*2); if(inside(mx+.5,my+.5,top)) P.px(mx,my,'#b4b4a8'); }
+  });
+}
 function pondSprite(o){
   const w=Math.round(o.r*2/PXS)+6, h=Math.round(o.ry*2/PXS)+6, cx=w/2, cy=h/2, rx=w/2-3, ry=h/2-3;
   const J=()=>0.8+Math.random()*0.3;   // 모양이 연못마다 조금씩 다르게
@@ -1479,7 +1500,7 @@ function makeObstacles(){
     const x=rnd(OBST.edge+r, WW-OBST.edge-r), y=rnd(OBST.edge+r, WH-OBST.edge-r);
     if(Math.hypot(x-WW/2,(y-WH/2)*1.4)<OBST.center+r) continue;
     if(obst.some(o=>Math.hypot(o.x-x,o.y-y)<o.r+r+OBST.gap)) continue;
-    obst.push({obst:true,k,x,y,r,ry:r*(k==='pond'?0.6:0.55),flip:Math.random()<.5}); break;
+    obst.push({obst:true,k,x,y,r,ry:r*(k==='pond'?rnd(0.48,0.72):0.55),flip:Math.random()<.5}); break;
   }
 }
 // 바닥 차지 영역(타원)에서 밀어냄
@@ -2270,7 +2291,8 @@ const enemyTop = e=> e.y+e.r*0.8 - (ENEMY_SPR[e.type]||WOLF).height*PXS;
 
 function drawObst(o,units){
   shadowPix(o.x,o.y+o.ry*0.4,o.r*1.1,o.ry*0.7);
-  const spr=o.k==='tree'?TREE_SPR:ROCK_BIG, sc=o.k==='tree'?1.45:o.r/17;
+  if(o.k==='rock' && !o.spr) o.spr=rockSprite(o);
+  const spr=o.k==='tree'?TREE_SPR:o.spr, sc=o.k==='tree'?1.45:1;
   // 나무 뒤에 누가 있으면 잎을 반쯤 비침
   const behind = o.k==='tree' && units.some(u=>!u.obst && u.y<o.y && u.y>o.y-100 && Math.abs(u.x-o.x)<40);
   if(behind) ctx.globalAlpha=.55;
