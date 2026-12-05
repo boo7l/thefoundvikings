@@ -1612,7 +1612,8 @@ function raiderSkill(e,dt){
       sfx('charge'); texts.push({x:e.x,y:e.y-e.r-26,txt:'레이저 충전...',col:'#40e8ff',t:1.4,big:true}); return true; }
     e.laserT=1;
   }
-  if(e.gunT<=0){   // 총: 조금 떨어진 적을 쏨 (붙어 있으면 주먹)
+  const meleeNow=foes.some(u=>dist(u,e)-u.r-e.r<=e.range);   // 주먹 거리에 누가 있으면 주먹만 (총과 동시에 안 함)
+  if(e.gunT<=0 && !meleeNow){   // 총: 조금 떨어진 적을 쏨
     const far=foes.filter(u=>{ const d=dist(u,e)-u.r-e.r; return d>RAIDER.gunMin && d<RAIDER.gunMax; });
     if(far.length){ const t=nearest(far,e,1e9); e.gunT=RAIDER.gunCd; e.face=t.x>e.x?1:-1;
       shots.push({kind:'bullet', x:e.x+e.face*22, y:e.y-6, t, from:e, dmg:e.atk*RAIDER.gunMul, spd:RAIDER.gunSpd}); sfx('sling'); }
