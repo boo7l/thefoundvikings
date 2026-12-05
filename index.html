@@ -830,7 +830,7 @@ const UPG = [
   {n:'룬 문신', d:'Q·W·E 스킬 대기시간 -10%', f:()=>mods.cdMul*=0.90},
   {n:'무빙 바이킹', d:'Z 질주 대기시간 -15%', f:()=>mods.sprintMul*=0.85},
   {n:'단단해지기', d:'1번 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.armor=Math.min(0.7,h.armor+0.05);}},
-  {n:'방패 전사', d:`1번 돌진 공격력 +10%, 돌진 뒤 받는 피해 감소 +5%p (기본 ${Math.round(CHARGE_DR.cut*100)}%)`, who:0, f:()=>{const h=heroes[0]; h.chargeMul=(h.chargeMul||1)*1.10; h.chargeDr=(h.chargeDr||0)+0.05;}},
+  {n:'방패 전사', d:`1번 돌진 공격력 +15%, 돌진 뒤 받는 피해 감소 +5%p (기본 ${Math.round(CHARGE_DR.cut*100)}%)`, who:0, f:()=>{const h=heroes[0]; h.chargeMul=(h.chargeMul||1)*1.15; h.chargeDr=(h.chargeDr||0)+0.05;}},
   {n:'크게 돌기', d:'1번 회전 방패 범위 +20%, 피해 +25%', who:0, f:()=>{const h=heroes[0]; h.spinR*=1.20; h.spinMul*=1.25;}},
   {n:'두꺼운 보호막', d:'1번 보호막 양 +15%, 유지 시간 +1초', who:0, f:()=>{mods.guardHp*=1.15; mods.guardT+=1;}},
   {n:'날카로운 칼날', d:'2번 뒤쪽 피해 +10%p (기본 50%)', who:1, f:()=>{heroes[1].splash+=0.10;}},
