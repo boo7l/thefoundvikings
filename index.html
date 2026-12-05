@@ -1064,7 +1064,8 @@ function pauseScreen(){
     <button class="go" onclick="resume()">계속 (P)</button>
     ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button>'+(PRACTICE_BOSS?' <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''):''}
     <button class="go go2" onclick="showGuide('조작',pauseScreen)">가이드</button>
-    <button class="go go2" onclick="goTitle()">메인 메뉴</button></div>`;
+    <button class="go go2" onclick="goTitle()">메인 메뉴</button>
+    ${errLogHtml()}</div>`;
   ov.style.display='flex';
 }
 function resume(){ ov.style.display='none'; state='play'; lockOn(); }
@@ -2937,10 +2938,20 @@ addEventListener('blur',()=>{ for(const k in keysDown) keysDown[k]=false; mouse.
 
 // ---------- 반복 ----------
 let last=performance.now();
+// 한 프레임에서 오류가 나도 게임이 멈추지 않게 (2026-12-05 20웨이브 멈춤 신고). 오류는 콘솔 + localStorage 'vikings_err'에 남김
+let errCount=0;
+// 오류가 기록돼 있으면 일시정지 창 아래에 작게 [오류 기록 복사] (개발자에게 보내기용)
+function errLogHtml(){ const n=JSON.parse(localStorage.getItem('vikings_err')||'[]').length; return n?`<p style="font-size:12px;color:#9a8a70;margin-top:10px">오류 기록 ${n}건 <a href="#" style="color:#ffb090" onclick="copyErrLog();return false">복사</a> · <a href="#" style="color:#9a8a70" onclick="localStorage.removeItem('vikings_err');pauseScreen();return false">지우기</a></p>`:''; }
+function copyErrLog(){ const t=localStorage.getItem('vikings_err')||'[]'; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{ banner={text:'오류 기록 복사함',t:1.5}; }).catch(()=>{ banner={text:'복사 실패 — F12 콘솔 확인',t:2}; }); }
+function logErr(where,err){
+  errCount++; console.error('[vikings]',where,err);
+  if(errCount<=20){ try{ const L=JSON.parse(localStorage.getItem('vikings_err')||'[]'); L.push({t:new Date().toISOString(),where,wave,state,msg:String(err&&err.message||err),stack:String(err&&err.stack||'').split(String.fromCharCode(10)).slice(0,6).join(' | ')}); localStorage.setItem('vikings_err',JSON.stringify(L.slice(-30))); }catch(_){} }
+}
 function loop(now){
+  requestAnimationFrame(loop);   // 먼저 다음 프레임을 예약 (아래에서 오류가 나도 계속 돎)
   const dt=Math.min(0.05,(now-last)/1000); last=now;
-  update(dt); draw();
-  requestAnimationFrame(loop);
+  try{ update(dt); }catch(err){ logErr('update',err); }
+  try{ draw(); }catch(err){ logErr('draw',err); }
 }
 document.fonts.load('12px Galmuri11').then(titleScreen);   // 글꼴이 준비된 뒤 타이틀 그림을 만듦
 requestAnimationFrame(loop);
