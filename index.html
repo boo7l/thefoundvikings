@@ -723,7 +723,7 @@ function mkHero(d,i){
     blk:d.id==='shield'?BLOCK.max:0, blkT:0, spinR:75, spinMul:3, splash:0.5, dashMul:4, slowT:0 };
 }
 function mkEnemy(type,x,y){
-  const d = ENEMY[type], n = wave-1;
+  const d = ENEMY[type], n = Math.max(0, wave-1);   // 연습(웨이브 0)도 1웨이브 기준
   const hp = d.hp*Math.pow(1+ENEMY_GROW.hp,n);   // 웨이브마다 곱해서 쌓임
   return { ...d, r:d.r*SIZE, type, kind:'enemy', x, y, hp, maxHp:hp, atk:d.atk*Math.pow(1+ENEMY_GROW.atk,n),
     atkT:rnd(0,.5), target:null, retT:0, dead:false, face:1, swing:0, flash:0, walk:Math.random()*5, slowT:0, kb:null, stunT:0, skillT:rnd(3,5), shieldT:0, shieldHp:0 };
@@ -1214,8 +1214,8 @@ function bossWaveOf(k){ const i=BOSS_ORDER.indexOf(k); return (i+1)*5; }
 function practiceBossScreen(){ sfx('click');
   const alive=enemies.filter(e=>!e.dead && e.boss && e.kind==='enemy').length;
   ov.innerHTML = `<div class="box" style="max-width:640px"><h2>보스 부르기</h2>
-    <p style="font-size:13px;color:#9a8a70">고르면 바이킹 근처에 바로 나와요. 세기는 원래 나오는 웨이브 기준이에요.</p>
-    <div class="pgrid">${BOSS_ORDER.map(k=>`<button class="card" onclick="practiceBoss('${k}')"><b>${ENEMY[k].name}</b><span>웨이브 ${bossWaveOf(k)} 세기</span></button>`).join('')}</div>
+    <p style="font-size:13px;color:#9a8a70">고르면 바이킹 근처에 바로 나와요. 바이킹·보스 모두 1웨이브 기준 수치예요.</p>
+    <div class="pgrid">${BOSS_ORDER.map(k=>`<button class="card" onclick="practiceBoss('${k}')"><b>${ENEMY[k].name}</b><span>체력 ${ENEMY[k].hp.toLocaleString()} · 공격력 ${ENEMY[k].atk}</span></button>`).join('')}</div>
     <p>${alive?`지금 보스 ${alive}명`:''}</p>
     <button class="go" onclick="resume()">계속 (P)</button>
     <button class="go go2" onclick="practiceBossClear()">보스 모두 치우기</button>
@@ -1224,9 +1224,8 @@ function practiceBossScreen(){ sfx('click');
 }
 function practiceBoss(k){
   const al=heroes.filter(h=>!h.dead), cx=al.reduce((a,h)=>a+h.x,0)/al.length, cy=al.reduce((a,h)=>a+h.y,0)/al.length;
-  const w0=wave; wave=bossWaveOf(k);   // mkEnemy가 웨이브로 세기를 정함
-  const x=Math.max(60,Math.min(WW-60,cx+(cx<WW/2?320:-320))), e=mkEnemy(k,x,cy);
-  wave=w0; e.practiceBoss=true; enemies.push(e); burst(x,cy,'#ff9a7a',20); sfx('horn');
+  const x=Math.max(60,Math.min(WW-60,cx+(cx<WW/2?320:-320))), e=mkEnemy(k,x,cy);   // 연습: 1웨이브 기준 (기본값)
+  e.practiceBoss=true; enemies.push(e); burst(x,cy,'#ff9a7a',20); sfx('horn');
   banner={text:ENEMY[k].name+'!',t:1.6}; resume();
 }
 function practiceBossClear(){
