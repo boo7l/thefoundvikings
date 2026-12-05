@@ -163,7 +163,7 @@ const WW = 1600, WH = 1000;            // 맵 크기
 // 이동 방해 요소: 새 게임마다 무작위 자리 (가운데 출발 자리·가장자리는 비움). 투사체는 그냥 지나감
 const OBST = { tree:4, rock:4, pond:2, treeR:18, rockR:[20,30], pondR:[45,60], center:230, edge:110, gap:70 };
 // 보스 웨이브 증원: 보스가 살아 있는 동안 every초마다 n마리, 살아 있는 증원은 최대 max (점수 없음)
-const BOSS_ADDS = { every:10, n:2, max:6 };
+const BOSS_ADDS = { every:8, n:3, max:6 };
 let obst=[], clock=0, addT=0;
 function fit(){ const s = Math.min(innerWidth/W, innerHeight/H); cv.style.width = W*s+'px'; cv.style.height = H*s+'px'; }
 addEventListener('resize', fit); fit();
