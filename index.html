@@ -132,6 +132,8 @@ const GOLEM = { slamCd:10, channel:1.5, slamR:110, slamMul:1.5, stun:2,
                 zoneCd:15, zoneDelay:2, zoneR:60, root:3, dotMul:0.6 /* 1초당 공격력 × 0.6 */ };
 const BOSS_ORDER = ['boss','wolfking','shaman','golem'];
 // 서리 거인 얼음 덩이: 멀리 있는 바이킹 발밑을 노려 던짐. 떨어질 곳을 미리 원으로 보여 줌
+// 늪 주술사 독 늪: 바이킹 하나 발밑에 독 웅덩이. 잠깐 차오른 뒤 몇 초 동안 안에 있으면 느려지고 계속 피해
+const SWAMP = { cd:10, first:5, r:75, form:0.8, time:5, dot:0.4 /* 1초당 공격력 × 0.4 */, slow:0.4 };
 const ICE = { cd:6, first:4, minR:120, maxR:450, r:55, delay:1.2, mul:1.2 };
 let zones=[];   // 바닥 마법진
 
@@ -1353,7 +1355,8 @@ function moveTo(u,tx,ty,dt,spd){
   const dx=tx-u.x, dy=ty-u.y, d=Math.hypot(dx,dy);
   if(d<3) return true;
   if(u.rootT>0){ if(Math.abs(dx)>1) u.face=dx>0?1:-1; return false; }   // 속박: 못 움직임
-  const s=Math.min(d,(spd||u.speed*(u.kind==='hero'&&sprintT>0?SPRINT.mul:1))*dt);
+  const sw=u.swampT>0&&u.kind!=='enemy'; if(u.swampT>0) u.swampT-=dt;
+  const s=Math.min(d,(spd||u.speed*(u.kind==='hero'&&sprintT>0?SPRINT.mul:1))*(sw?1-SWAMP.slow:1)*dt);   // 독 늪 안이면 느려짐
   u.x+=dx/d*s; u.y+=dy/d*s;
   if(Math.abs(dx)>1) u.face=dx>0?1:-1;
   u.walk+=dt; u.moving=true;
@@ -1576,6 +1579,14 @@ function golemSkill(e,dt){
 function updZones(dt){
   for(const z of zones){
     z.t-=dt;
+    if(z.kind==='swamp'){   // 독 늪: 차오른 뒤(done) 안에 있으면 느려짐 + 0.5초마다 피해
+      if(!z.done){ if(z.t<=0){ z.done=true; z.t=z.life; z.max=z.life; } continue; }
+      if(z.t<=0){ z.gone=true; continue; }
+      z.tick-=dt; const tickNow=z.tick<=0; if(tickNow) z.tick=0.5;
+      for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(dist(u,z)-u.r*0.5<z.r){
+        u.swampT=0.15; if(tickNow) hit(z.from,u,z.dmg*0.5); }
+      continue;
+    }
     if(z.kind==='ice'){   // 얼음 덩이 떨어짐: 원 안 바이킹(롱보트)·동료 피해
       if(z.t<=0){ z.gone=true; sfx('boom'); burst(z.x,z.y,'#cfefff',22); fx.push({type:'ring',x:z.x,y:z.y,r:z.r,col:'#bfe6ff',t:.35,max:.35});
         for(const u of (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies)) if(dist(u,z)-u.r*0.5<z.r) hit(z.from,u,z.dmg); }
@@ -1602,6 +1613,15 @@ function bossSkill(e,dt){
       sfx('throw'); texts.push({x:e.x,y:e.y-e.r-24,txt:'얼음 덩이!',col:'#bfe6ff',t:1,big:true});
     }
     return;
+  }
+  if(e.type==='shaman'){   // 독 늪 (회복과 따로 돎)
+    if(e.swampCd===undefined) e.swampCd=SWAMP.first;
+    e.swampCd-=dt;
+    if(e.swampCd<=0){
+      const al=heroes.filter(h=>!h.dead && !h.boarded), tg=boat || al[Math.random()*al.length|0];
+      if(tg){ e.swampCd=SWAMP.cd; zones.push({kind:'swamp', x:tg.x, y:tg.y, r:SWAMP.r, t:SWAMP.form, max:SWAMP.form, life:SWAMP.time, tick:0, dmg:e.atk*SWAMP.dot, from:e, done:false});
+        sfx('bind'); texts.push({x:e.x,y:e.y-e.r-24,txt:'독 늪!',col:'#a0ff60',t:1,big:true}); }
+    }
   }
   if(e.skillT>0) return;
   if(e.type==='wolfking'){       // 7초마다 울부짖어 늑대 3마리 부름
@@ -2113,6 +2133,16 @@ function drawWorld(){
   // 골렘 마법진 (바닥)
   for(const z of zones){
     const now=performance.now()/1000;
+    if(z.kind==='swamp'){   // 독 늪: 차오르는 동안 옅게, 깔린 뒤엔 진한 초록 + 거품
+      const p=z.done?1:1-z.t/z.max, fade=z.done?Math.min(1,z.t/0.4):1;
+      ctx.save(); ctx.translate(z.x,z.y); ctx.scale(1,0.55);
+      ctx.globalAlpha=(z.done?.45:.2)*fade; ctx.fillStyle='#4a8a20'; ctx.beginPath(); ctx.arc(0,0,z.r*p,0,7); ctx.fill();
+      ctx.globalAlpha=(z.done?.35:.15)*fade; ctx.fillStyle='#8adf40'; ctx.beginPath(); ctx.arc(0,0,z.r*p*0.6,0,7); ctx.fill(); ctx.restore();
+      ctx.globalAlpha=.8*fade; ringPix(z.x,z.y,z.r,z.r*0.55,'#a0ff60',false);
+      if(z.done) for(let i=0;i<5;i++){ const a=i*1.3+now*0.7, rr=z.r*0.6*((i*37%10)/10), by=((now*1.5+i*0.37)%1);
+        ctx.globalAlpha=(1-by)*.8*fade; ctx.fillStyle='#c8ff90'; ctx.fillRect(z.x+Math.cos(a)*rr-2, z.y+Math.sin(a)*rr*0.55-by*14-2, 4, 4); }
+      ctx.globalAlpha=1; continue;
+    }
     if(z.kind==='ice'){   // 떨어질 곳 경고 (차오르는 원) + 날아오는 얼음 덩이
       const p=1-z.t/z.max;
       ctx.save(); ctx.translate(z.x,z.y); ctx.scale(1,0.55);
