@@ -993,7 +993,7 @@ function pauseScreen(){
   lockOff();
   ov.innerHTML = `<div class="box"><h2>일시정지</h2>${optHtml()}
     <button class="go" onclick="resume()">계속 (P)</button>
-    ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button>':''}
+    ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button> <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''}
     <button class="go go2" onclick="showGuide('조작',pauseScreen)">가이드</button>
     <button class="go go2" onclick="goTitle()">메인 메뉴</button></div>`;
   ov.style.display='flex';
@@ -1176,6 +1176,29 @@ function drawResetBtn(){
   textOut('빠른 쿨타임 (T)'+(fastCd?' 켬':''), b.x+b.w/2, b.y+19, fastCd?'#e8ffd8':'#c8b898', 13);
 }
 // 연습: 일시정지(P) → [보상 고르기]에서 원하는 보상을 몇 번이든 바로 받음 (한 번만인 레어는 한 번)
+// 연습: 일시정지 → [보스 부르기]에서 보스를 골라 세움. 세기는 그 보스가 원래 나오는 웨이브 기준
+function bossWaveOf(k){ const i=BOSS_ORDER.indexOf(k); return (i+1)*5; }
+function practiceBossScreen(){ sfx('click');
+  const alive=enemies.filter(e=>!e.dead && e.boss && e.kind==='enemy').length;
+  ov.innerHTML = `<div class="box" style="max-width:640px"><h2>보스 부르기</h2>
+    <p style="font-size:13px;color:#9a8a70">고르면 바이킹 근처에 바로 나와요. 세기는 원래 나오는 웨이브 기준이에요.</p>
+    <div class="pgrid">${BOSS_ORDER.map(k=>`<button class="card" onclick="practiceBoss('${k}')"><b>${ENEMY[k].name}</b><span>웨이브 ${bossWaveOf(k)} 세기</span></button>`).join('')}</div>
+    <p>${alive?`지금 보스 ${alive}명`:''}</p>
+    <button class="go" onclick="resume()">계속 (P)</button>
+    <button class="go go2" onclick="practiceBossClear()">보스 모두 치우기</button>
+    <button class="go go2" onclick="pauseScreen()">뒤로</button></div>`;
+  ov.style.display='flex';
+}
+function practiceBoss(k){
+  const al=heroes.filter(h=>!h.dead), cx=al.reduce((a,h)=>a+h.x,0)/al.length, cy=al.reduce((a,h)=>a+h.y,0)/al.length;
+  const w0=wave; wave=bossWaveOf(k);   // mkEnemy가 웨이브로 세기를 정함
+  const x=Math.max(60,Math.min(WW-60,cx+(cx<WW/2?320:-320))), e=mkEnemy(k,x,cy);
+  wave=w0; e.practiceBoss=true; enemies.push(e); burst(x,cy,'#ff9a7a',20); sfx('horn');
+  banner={text:ENEMY[k].name+'!',t:1.6}; resume();
+}
+function practiceBossClear(){
+  enemies=enemies.filter(e=>e.type==='dummy'); allies=allies.filter(a=>a.type==='dummy'); zones=[]; shots=shots.filter(s=>s.from.kind!=='enemy'); sfx('click'); practiceBossScreen();
+}
 let practiceUps={};   // 보상 이름 → 받은 횟수
 function practiceUpScreen(){ sfx('click');
   const all=Object.values(practiceUps).reduce((a,b)=>a+b,0);
@@ -1970,7 +1993,12 @@ function update(dt){
   for(const t of texts){ t.t-=dt; t.y-=30*dt; }
   texts=texts.filter(t=>t.t>0);
 
-  if(heroes.every(h=>h.dead)) { gameOver(); return; }
+  if(heroes.every(h=>h.dead)){
+    if(practice){   // 연습: 게임 오버 대신 모두 다시 일으키고 보스는 치움
+      const cx=WW/2, cy=WH/2; heroes.forEach((h,i)=>{ h.dead=false; h.hp=h.maxHp; h.x=cx-40+i*40; h.y=cy; h.order=null; h.queue=[]; h.target=null; h.dash=null; h.stunT=0; h.rootT=0; h.dotT=0; });
+      enemies=enemies.filter(e=>e.type==='dummy'); zones=[]; shots=shots.filter(s=>s.from.kind!=='enemy'); centerOn(heroes); banner={text:'전멸 — 다시 일어남',t:2};
+    } else { gameOver(); return; }
+  }
   if(waveActive && !spawnQ.length && !enemies.length) endWave();
 }
 
