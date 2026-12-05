@@ -170,7 +170,8 @@ let heroes=[], enemies=[], shots=[], fx=[], texts=[], spawnQ=[];
 let wave=0, kills=0, state='title', waveActive=false, spawnT=0, spawnSides=[];
 let aim=null; // 'amove' = A 누른 뒤 지점 고르는 중
 let sel = new Set(), drag=null, mouse={x:0,y:0,in:false}, cam={x:0,y:0};
-let coins=0, allies=[], lines=[], sprintT=0, sprintCd=0; // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
+let coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
+const JUMP = { inv:1.5, cd:20, air:0.5, h:34 };   // 레어 보상 점프!: 무적 시간, 대기, 공중에 뜬 시간(그림), 높이 // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
 let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}};
 // 점수: 처치 = 적 값 × 10 (보스 500) × (1 + 0.1 × (웨이브-1)) / 시간 보너스 = 기준 시간보다 빨리 끝낸 1초당 웨이브 × 10
 const SCORE = { perCost:10, boss:500, waveAdd:0.1, spare:25, timePer:10 };
@@ -815,26 +816,30 @@ function endWave(){
   });
   allies.forEach(a=>burst(a.x,a.y,'#ffe08a',10)); allies=[];   // 매수한 적은 웨이브가 끝나면 떠남 (동전은 남음)
   rock=null; heroes.forEach(h=>{ h.channel=null; h.stunT=0; h.rootT=0; h.dotT=0; }); rHeld=false; zones=[];
-  sprintT=0; sprintCd=0; shots=[]; lines=[]; sfx('win');
+  sprintT=0; sprintCd=0; jumpCd=0; heroes.forEach(h=>h.invT=0); shots=[]; lines=[]; sfx('win');
   state='between'; lockOff(); showUpgrades();
 }
 
 // ---------- 보상 ----------
 // 보상 (수치는 수치표.xlsx '보상' 탭과 같게) — rare: 레어(낮은 확률), once: 한 번만 고를 수 있음
 const UPG = [
-  {n:'날 선 무기', d:'모두 공격력 +10%', f:()=>{heroes.forEach(h=>h.atk*=1.10); mods.g.atk*=1.10;}},
-  {n:'두꺼운 털옷', d:'모두 최대 체력 +10%', f:()=>{heroes.forEach(h=>{h.maxHp*=1.10; h.hp*=1.10;}); mods.g.hp*=1.10;}},
+  {n:'무기 강화', d:'모두 공격력 +10%', f:()=>{heroes.forEach(h=>h.atk*=1.10); mods.g.atk*=1.10;}},
+  {n:'체력 강화', d:'모두 최대 체력 +10%', f:()=>{heroes.forEach(h=>{h.maxHp*=1.10; h.hp*=1.10;}); mods.g.hp*=1.10;}},
   {n:'빠른 손', d:'모두 공격 속도 +10%', f:()=>{heroes.forEach(h=>h.rate/=1.10); mods.g.rate*=1.10;}},
   {n:'가벼운 장화', d:'모두 이동 속도 +10%', f:()=>{heroes.forEach(h=>h.speed*=1.10); mods.g.spd*=1.10;}},
   {n:'룬 문신', d:'Q·W·E 스킬 대기시간 -10%', f:()=>mods.cdMul*=0.90},
-  {n:'가벼운 몸', d:'Z 질주 대기시간 -15%', f:()=>mods.sprintMul*=0.85},
-  {n:'강철 테두리', d:'1번 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.armor=Math.min(0.7,h.armor+0.05);}},
-  {n:'큰 원', d:'1번 회전 방패 범위 +20%, 피해 +25%', who:0, f:()=>{const h=heroes[0]; h.spinR*=1.20; h.spinMul*=1.25;}},
+  {n:'무빙 바이킹', d:'Z 질주 대기시간 -15%', f:()=>mods.sprintMul*=0.85},
+  {n:'단단해지기', d:'1번 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.armor=Math.min(0.7,h.armor+0.05);}},
+  {n:'방패 전사', d:'1번 돌진 공격력 +10%, 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.chargeMul=(h.chargeMul||1)*1.10; h.armor=Math.min(0.7,h.armor+0.05);}},
+  {n:'크게 돌기', d:'1번 회전 방패 범위 +20%, 피해 +25%', who:0, f:()=>{const h=heroes[0]; h.spinR*=1.20; h.spinMul*=1.25;}},
   {n:'두꺼운 보호막', d:'1번 보호막 양 +15%, 유지 시간 +1초', who:0, f:()=>{mods.guardHp*=1.15; mods.guardT+=1;}},
   {n:'날카로운 칼날', d:'2번 뒤쪽 피해 +10%p (기본 50%)', who:1, f:()=>{heroes[1].splash+=0.10;}},
   {n:'긴 팔', d:'2번 사거리 +10%, 공격력 +5%', who:1, f:()=>{const h=heroes[1]; h.range*=1.10; h.atk*=1.05;}},
+  {n:'맞서 싸워!', d:'2번 광폭 중 체력 흡수 +5%p (기본 25%)', who:1, f:()=>{mods.frenzyLife+=0.05;}},
   {n:'명사수', d:'3번 사거리 +10%, 공격력 +5%', who:2, f:()=>{const h=heroes[2]; h.range*=1.10; h.atk*=1.05;}},
-  {n:'박치기', d:'3번 박치기 피해 +30%', who:2, f:()=>{heroes[2].dashMul*=1.30;}},
+  {n:'패왕상후권', d:'3번 장풍 피해 +15%, 장풍 주변 피해 범위 +10%', who:2, f:()=>{const h=heroes[2]; h.palmMul=(h.palmMul||1)*1.15; h.palmR=(h.palmR||1)*1.10;}},
+  {n:'돌머리', d:'3번 박치기 피해 +25%', who:2, f:()=>{heroes[2].dashMul*=1.25;}},
+  {n:'점프!', d:`D키 새 기술: 모든 바이킹이 점프해 ${JUMP.inv}초 동안 무적 (대기 ${JUMP.cd}초)`, rare:true, once:true, f:()=>{mods.jump=true; jumpCd=0;}},
   {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, f:()=>{mods.boatShots=2;}},
   {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, f:()=>{mods.holy=true;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
@@ -1125,6 +1130,7 @@ function guideHtml(tab){
     <h3>기술</h3><table>
       <tr><th>Q · W · E</th><td>선택한 바이킹 <b>한 명</b>의 스킬 (여럿 선택 중엔 안 됨). 왼쪽 아래 아이콘을 눌러도 됨. 찍는 기술은 누른 뒤 적·방향 클릭 (오른쪽 클릭으로 취소)</td></tr>
       <tr><th>Z</th><td>질주: 모든 바이킹 잠깐 빨라짐 (아래 달리는 아이콘을 눌러도 됨)</td></tr>
+      <tr><th>D</th><td>점프 (레어 보상 '점프!'를 얻은 뒤): 모든 바이킹이 점프해 잠깐 무적</td></tr>
       <tr><th>Tab / R</th><td>궁극기 고르기 (롱보트 ↔ 부활) / 사용. R 아이콘은 여럿 선택해도 늘 보이고, 눌러도 됨</td></tr></table>
     <h3>화면</h3><table>
       <tr><th>화면 끝 · 방향키</th><td>시점 이동 (오른쪽 아래 작은 지도를 눌러도 됨)</td></tr>
@@ -1245,7 +1251,7 @@ function startPractice(){
 const RESET_BTN = {x:W-80-6-140, y:8, w:140, h:28};   // 연습: [메뉴] 단추 왼쪽
 function resetCooldowns(){
   fastCd=!fastCd;
-  if(fastCd){ heroes.forEach(h=>{ for(const k of KEYS(h)){ h.cd[k]=Math.min(h.cd[k],1); if(h.re&&h.re[k]>0) h.re[k]=Math.min(h.re[k],1); } }); sprintCd=Math.min(sprintCd,1); if(boat) boat.bigT=Math.min(boat.bigT,1); }
+  if(fastCd){ heroes.forEach(h=>{ for(const k of KEYS(h)){ h.cd[k]=Math.min(h.cd[k],1); if(h.re&&h.re[k]>0) h.re[k]=Math.min(h.re[k],1); } }); sprintCd=Math.min(sprintCd,1); jumpCd=Math.min(jumpCd,1); if(boat) boat.bigT=Math.min(boat.bigT,1); }
   sfx('click'); const p=toWorld({x:W-80,y:60}); texts.push({x:p.x,y:p.y,txt:fastCd?'빠른 쿨타임 켬':'빠른 쿨타임 끔',col:fastCd?'#9cff8a':'#c8b898',t:1});
 }
 const MENU_BTN = {x:W-80, y:8, w:72, h:28};   // 게임 중 오른쪽 위 [메뉴 (Esc)] → 일시정지 창
@@ -1299,7 +1305,7 @@ function practiceUpClear(){   // 바이킹 능력치·보상 효과를 처음으
   heroes.forEach((h,i)=>{ const b=mkHero(HEROES[i],i), ratio=h.hp/h.maxHp;
     for(const k of ['maxHp','atk','range','rate','speed','armor','spinR','spinMul','splash','dashMul']) h[k]=b[k];
     h.hp=h.dead?0:h.maxHp*ratio; });
-  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, g:{atk:1,hp:1,rate:1,spd:1}};
+  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}};
   upTaken=new Set(); practiceUps={}; practiceUpScreen();
 }
 function mkDummy(h){
@@ -1322,7 +1328,7 @@ function addWere(){
 function startGame(){
   practice=false;
   heroes = HEROES.map(mkHero); enemies=[]; shots=[]; fx=[]; texts=[]; spawnQ=[];
-  wave=0; kills=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; sprintT=0; sprintCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
+  wave=0; kills=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
   centerOn(heroes); ov.style.display='none'; audioInit(); bgmStart(); nextWave();
 }
 function gameOver(){
@@ -1385,7 +1391,9 @@ function hit(src, t, a, noText, noFrenzy){
   if(!t || t.dead) return;
   if(t.type==='shieldman' && src && (src.x-t.x)*t.face>0){ a*=1-SHIELDMAN.cut; if(!noText && Math.random()<0.5) texts.push({x:t.x+rnd(-6,6),y:t.y-t.r-14,txt:'방패',col:'#c8d4e0',t:0.4}); }   // 방패병: 앞에서 온 공격
   if(t.kind==='hero'){
-    if(t.boarded) return; a *= (1-t.armor) * (t.drT>0 ? 1-CHARGE_DR.cut : 1); t.calmT=0;
+    if(t.boarded) return;
+    if(t.invT>0){ if(!noText && Math.random()<0.3) texts.push({x:t.x+rnd(-6,6),y:t.y-t.r-14,txt:'무적',col:'#bfe8ff',t:0.4}); return; }   // 점프! 무적
+    a *= (1-t.armor) * (t.drT>0 ? 1-CHARGE_DR.cut : 1); t.calmT=0;
     if(t.blk>0 && src && src.kind==='enemy'){ t.blk--; a*=1-BLOCK.cut; fx.push({type:'ring',x:t.x,y:t.y,r:t.r+6,col:'#9ec8ff',t:.25,max:.25,follow:t}); }   // 1번 방패 막기
     if(src && src.kind==='enemy' && (!t.order||t.order.type==='amove') && (!t.target||t.target.dead||dist(t,t.target)>dist(t,src))) t.target=src;
   }
@@ -1393,7 +1401,7 @@ function hit(src, t, a, noText, noFrenzy){
     src.calmT=0;
     if(src.id==='sword' && src.frenzyT>0){
       if(!noFrenzy) src.frenzyT = Math.min(src.frenzyT+FRENZY.add, src.frenzyCap); // 뒤쪽 피해는 시간 안 늘림
-      src.hp = Math.min(src.maxHp, src.hp + a*FRENZY.life);                     // 광폭 중 흡혈
+      src.hp = Math.min(src.maxHp, src.hp + a*(FRENZY.life+mods.frenzyLife));                     // 광폭 중 흡혈
     }
   }
   // 보호막이 먼저 막음
@@ -1484,6 +1492,7 @@ function updHero(h,dt){
   h.wasMoving=h.moving; h.moving=false;   // 지난 순간에 움직였는지 (3번 패시브용)
   for(const k in h.cd) h.cd[k]=Math.max(0,h.cd[k]-dt);
   tickCharges(h,dt);
+  if(h.invT>0){ h.invT-=dt; h.jumpT+=dt; }
   h.atkT-=dt; h.swing-=dt; if(h.palmT>0) h.palmT-=dt; if(h.drT>0) h.drT-=dt; h.flash-=dt; h.calmT+=dt; h.spinT-=dt;
   if(h.shieldT>0){ h.shieldT-=dt; if(h.shieldT<=0) h.shieldHp=0; }
   if(h.id==='shield' && h.blk<BLOCK.max){ h.blkT+=dt; if(h.blkT>=BLOCK.every){ h.blkT=0; h.blk++; } } else h.blkT=0;   // 방패 막기 충전 (가득이면 안 셈)
@@ -1521,7 +1530,7 @@ function updHero(h,dt){
       const d=dist(h,t)-t.r-h.r;
       if(d<=D.spd*dt+2){
         if(D.kind==='charge'){   // 1번 Q: 1.5초 기절 + 이어서 2초 둔화 (보스 면역)
-          hit(h,t,h.atk*1.5);
+          hit(h,t,h.atk*1.5*(h.chargeMul||1));
           if(t.boss) texts.push({x:t.x,y:t.y-t.r-18,txt:'면역',col:'#ccc',t:.8});
           else { t.stunT=1.5; t.slowT=3.5; texts.push({x:t.x,y:t.y-t.r-18,txt:'기절',col:'#ffe08a',t:.8}); }
         } else {                 // 3번 Q: 박치기 + 밀쳐내기 (보스 면역)
@@ -1862,7 +1871,7 @@ function castDir(h,k,w){
   h.face=dx>=0?1:-1; h.swing=0.15; startCd(h,k); releaseHold(h);
   const s=sk(h,k);
   if(h.id==='sling' && k==='W'){ // 장풍: 처음 맞은 적 + 주변
-    h.palmT=0.35; sfx('palm'); lines.push({kind:'palm',x:h.x,y:h.y-6,vx:dx,vy:dy,left:s.range,spd:PALM.spd,from:h,dmg:h.atk*PALM.mul});
+    h.palmT=0.35; sfx('palm'); lines.push({kind:'palm',x:h.x,y:h.y-6,vx:dx,vy:dy,left:s.range,spd:PALM.spd,from:h,dmg:h.atk*PALM.mul*(h.palmMul||1),r:PALM.splashR*(h.palmR||1)});
   } else if(h.id==='were' && k==='Q'){ // 돌진: 2번 E처럼 정한 방향으로 달리며 지나간 적 모두, 준 피해 50% 회복
     sfx('dash'); h.order=null; h.queue=[];
     h.dash={kind:'slash',vx:dx,vy:dy,left:s.range,spd:WERE.qSpd,hit:new Set(),dmg:h.atk*WERE.qMul,heal:WERE.qHeal};
@@ -1895,6 +1904,12 @@ function stopAll(){
   }
 }
 function releaseHold(h){ if(h.order && h.order.type==='hold') h.order=null; }
+function useD(){   // 레어 보상 점프!: 살아 있는 바이킹 모두 점프 + 잠깐 무적
+  if(!mods.jump || boat || jumpCd>0) return;
+  const a=heroes.filter(h=>!h.dead && !h.boarded); if(!a.length) return;
+  a.forEach(h=>{ h.invT=JUMP.inv; h.jumpT=0; burst(h.x,h.y+h.r*0.8,'#c8b898',6); });
+  jumpCd=cdOf(JUMP.cd); sfx('jump');
+}
 function useZ(){
   if(boat || sprintCd>0) return;
   const a=heroes.filter(h=>!h.dead); if(!a.length) return;
@@ -2060,7 +2075,7 @@ function update(dt){
     clampCam();
   }
   if(state!=='play') return;
-  sprintCd=Math.max(0,sprintCd-dt); sprintT=Math.max(0,sprintT-dt);
+  sprintCd=Math.max(0,sprintCd-dt); sprintT=Math.max(0,sprintT-dt); jumpCd=Math.max(0,jumpCd-dt);
 
   if(waveActive) waveTime+=dt;
   spawnT-=dt;
@@ -2107,8 +2122,8 @@ function update(dt){
     if(e){
       L.gone=true; hit(L.from,e,L.dmg);
       if(L.kind==='palm'){
-        for(const o of enemies) if(o!==e && !o.dead && dist(o,e)-o.r<PALM.splashR) hit(L.from,o,L.dmg*PALM.splash,false,true);
-        fx.push({type:'ring',x:e.x,y:e.y,r:PALM.splashR,col:'#ff5a3a',t:.35,max:.35}); burst(e.x,e.y,'#ff5030',12); sfx('boom');
+        for(const o of enemies) if(o!==e && !o.dead && dist(o,e)-o.r<L.r) hit(L.from,o,L.dmg*PALM.splash,false,true);
+        fx.push({type:'ring',x:e.x,y:e.y,r:L.r,col:'#ff5a3a',t:.35,max:.35}); burst(e.x,e.y,'#ff5030',12); sfx('boom');
       }
     } else if(L.left<=0 || L.x<-60 || L.x>WW+60 || L.y<-60 || L.y>WH+60) L.gone=true;   // 맵 밖으로 나가면 사라짐
   }
@@ -2217,7 +2232,8 @@ function drawHero(h){
   if(h.dead){
     shadowPix(h.x,h.y+h.r*0.8,9,3); drawSpr(GRAVE,h.x,h.y+h.r*0.8); return;   // 쓰러진 자리에 작은 묘비
   }
-  const bob = h.leap ? -Math.sin(Math.min(1,h.leap.t/WERE.leapT)*Math.PI)*WERE.leapH : h.moving && Math.sin(h.walk*13)>0 ? -PXS : 0;   // 걸을 때 한 칸씩 콩콩, 도약 중엔 높이
+  const jb = h.invT>0 && h.jumpT<JUMP.air ? -Math.sin(h.jumpT/JUMP.air*Math.PI)*JUMP.h : 0;   // 점프! 포물선
+  const bob = jb ? jb : h.leap ? -Math.sin(Math.min(1,h.leap.t/WERE.leapT)*Math.PI)*WERE.leapH : h.moving && Math.sin(h.walk*13)>0 ? -PXS : 0;   // 걸을 때 한 칸씩 콩콩, 도약 중엔 높이
   const top = heroTop(h)+bob;
   if(sel.has(h)) ringPix(h.x,h.y+h.r*0.8,h.r+5,(h.r+5)*0.42,'#7dff5a',false);
   shadowPix(h.x,h.y+h.r*0.8,h.r*0.9,h.r*0.36);
@@ -2225,6 +2241,7 @@ function drawHero(h){
     ctx.fillStyle='rgba(255,230,140,.75)';
     for(let i=-1;i<=1;i++) ctx.fillRect(h.face>0?h.x-h.r-16:h.x+h.r+4, h.y+i*6, 12, PXS);
   }
+  if(h.invT>0){ ctx.globalAlpha=.3+.25*Math.sin(performance.now()/50); drawSpr(tintOf(heroSpr(h),'#ffffff'),h.x,h.y+h.r*0.8+bob,1,h.face<0); ctx.globalAlpha=1; }   // 무적: 하얗게 반짝
   if(h.frenzyT>0){ ctx.globalAlpha=.35+.2*Math.sin(performance.now()/70); drawSpr(tintOf(heroSpr(h),'#ff3020'),h.x,h.y+h.r*0.8+bob,1.18,h.face<0); ctx.globalAlpha=1; }   // 광폭: 빨간 아우라
   if(h.id!=='sword'&&REGEN[h.id][h.wasMoving?'move':'still']>0.02&&h.hp<h.maxHp) textOut('+', h.x+h.r, top-2+Math.round(Math.sin(performance.now()/200)*2)*PXS, '#7dff9a', 12);
   drawViking(h,h.x,h.y+bob,1);
@@ -2416,7 +2433,9 @@ const SKILL_BTN = j=>({x:SKB.x+j*(SKB.s+SKB.gap), y:SKB.y, w:SKB.s, h:SKB.s});
 const ZBTN = {x:SKB.x+4*(SKB.s+SKB.gap), y:SKB.y+12, w:40, h:40};
 const MM = {x:W-140, y:FH+7, w:131, h:82};
 // 바이킹 카드: 4장이 미니맵 앞까지 들어가는 폭. 평소엔 3장이고 4번째 자리(3번과 미니맵 사이)는 비워 둠 → 늑대인간이 오면 거기에
-const CARD = i=>{ const x0=ZBTN.x+ZBTN.w+10, w=Math.floor((MM.x-8-x0)/4)-6; return {x:x0+i*(w+6), y:FH+7, w, h:H-FH-14}; };
+const ZBTN0 = {...ZBTN}, DBTN = {x:ZBTN.x, y:FH+6, w:32, h:32};
+function zLayout(){ if(mods && mods.jump) Object.assign(ZBTN,{y:FH+42,w:32,h:32}); else Object.assign(ZBTN,ZBTN0); }
+const CARD = i=>{ const x0=ZBTN0.x+ZBTN0.w+10, w=Math.floor((MM.x-8-x0)/4)-6; return {x:x0+i*(w+6), y:FH+7, w, h:H-FH-14}; };
 // 기술 아이콘 그림 (단순 도형)
 // 도트 아이콘 (시안에 있던 것: 1번 Q·W·E, 롱보트, 질주)
 const DOT_ICON = {
@@ -2428,6 +2447,7 @@ const DOT_ICON = {
   'shield.W': makeSprite(18,18,P=>{ for(let a=0.4;a<5.2;a+=0.08) P.px(Math.round(9+Math.cos(a)*6),Math.round(9+Math.sin(a)*6),'#9ec4ff'); P.rect(12,2,3,3,'#9ec4ff'); P.ell(9,9,2.5,2.5,'#3d6fd0'); },{noShade:true}),
   'shield.E': makeSprite(18,18,P=>{ P.ell(9,9,7,7,'#2a4a68'); P.rect(5,4,8,7,'#9ee8ff'); P.ell(9,10,4,5,'#9ee8ff',10); P.px(7,6,'#e8fbff'); P.px(8,5,'#e8fbff'); }),
   'ult.boat': makeSprite(20,18,P=>{ for(let i=0;i<4;i++) P.rect(6+i*2,3,2,6,i%2?'#f2ead6':'#c23a2e'); P.rect(9,2,1,9,'#6b4a22'); P.ell(10,12,8,3,'#8a5a2e',12); P.rect(2,11,16,1,'#8a5a2e'); P.px(18,10,'#8a5a2e'); P.px(18,9,'#8a5a2e'); }),
+  'jump': makeSprite(16,16,P=>{ P.rect(7,2,2,9,'#ffe08a'); P.line(3,6,7,2,'#ffe08a'); P.line(12,6,8,2,'#ffe08a'); P.line(4,6,7,3,'#ffe08a'); P.line(11,6,8,3,'#ffe08a'); P.ell(8,14,6,1.5,'#7a5a32'); P.px(2,12,'#c8b898'); P.px(13,12,'#c8b898'); }),   // 점프: 위 화살표 + 바닥 먼지
   'sprint': makeSprite(16,15,P=>{ P.rect(7,1,4,7,'#8a5a2e'); P.rect(7,1,4,1,'#c8a060'); P.rect(5,7,9,4,'#8a5a2e'); P.rect(12,8,2,3,'#9a6a38'); P.rect(5,11,10,2,'#3a2414'); P.px(8,4,'#c8a060'); P.px(9,6,'#c8a060'); P.rect(1,3,3,1,'#ffe08a'); P.rect(0,6,4,1,'#ffe08a'); P.rect(1,9,3,1,'#ffe08a'); }),
 };
 // 나무 판 (밝은 위·왼쪽 / 어두운 아래·오른쪽)
@@ -2634,6 +2654,8 @@ function tipAt(p){
          body:`커서 위치에 바위를 세움 (사정거리 ${ROCK.range}, 멀면 걸어감). ${ROCK.channel}초 집중 뒤 모든 바이킹 부활 + 체력 가득, 바위를 감싸며 섬.`};
     return {b:SKILL_BTN(3), t};
   }
+  if(mods && mods.jump && inRect(p,DBTN)) return {b:DBTN, t:{title:'[D] 점프!', right:`대기 ${JUMP.cd}초`, sub:'누르면 바로 · 레어 보상',
+    body:`살아 있는 바이킹 모두 점프해 ${JUMP.inv}초 동안 어떤 피해도 받지 않음.`}};
   if(inRect(p,ZBTN)) return {b:ZBTN, t:{title:'[Z] 질주', right:`대기 ${Math.round(SPRINT.cd*mods.sprintMul*10)/10}초`, sub:'누르면 바로',
     body:`살아 있는 바이킹 모두 ${SPRINT.time}초 동안 이동 속도 +${Math.round((SPRINT.mul-1)*100)}%.`}};
   return null;
@@ -2655,7 +2677,25 @@ function drawTooltip(){
   ctx.textAlign='left'; ctx.font='11px Galmuri11'; ctx.fillStyle='#9a8a70'; ctx.fillText(t.sub,x+10,y+36);
   ctx.font='12px Galmuri11'; ctx.fillStyle='#e8dcc0'; lines.forEach((l,i)=>ctx.fillText(l,x+10,y+54+i*17));
 }
+function drawJumpBtn(){
+  const b=DBTN, ready=jumpCd<=0 && !boat;
+  bevel(b.x,b.y,b.w,b.h,ready?'#3a2c1c':'#241a10','#7a5a32','#140c06');
+  drawSkillIcon('jump',b.x,b.y,b.w);
+  if(jumpCd>0){
+    const p=jumpCd/cdOf(JUMP.cd);
+    ctx.save(); ctx.beginPath(); ctx.rect(b.x,b.y,b.w,b.h); ctx.clip();
+    ctx.fillStyle='rgba(0,0,0,.62)'; ctx.beginPath(); ctx.moveTo(b.x+b.w/2,b.y+b.h/2);
+    ctx.arc(b.x+b.w/2,b.y+b.h/2,b.w,-Math.PI/2,-Math.PI/2+p*Math.PI*2); ctx.closePath(); ctx.fill(); ctx.restore();
+    const t = jumpCd<1?jumpCd.toFixed(1):String(Math.ceil(jumpCd));
+    ctx.font='13px Galmuri11'; ctx.textAlign='center'; ctx.fillStyle='#000'; ctx.fillText(t,b.x+b.w/2+1,b.y+b.h/2+5);
+    ctx.fillStyle='#fff'; ctx.fillText(t,b.x+b.w/2,b.y+b.h/2+4);
+  }
+  if(boat){ ctx.fillStyle='rgba(20,20,20,.6)'; ctx.fillRect(b.x,b.y,b.w,b.h); }
+  ctx.strokeStyle=ready?'#e0b050':'#5a4632'; ctx.lineWidth=2; ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);
+  ctx.font='10px Galmuri11'; ctx.textAlign='left'; ctx.fillStyle='#000'; ctx.fillRect(b.x+2,b.y+2,11,11); ctx.fillStyle=ready?'#ffe08a':'#9a8a70'; ctx.fillText('D',b.x+4,b.y+11);
+}
 function drawSprintBtn(){
+  zLayout(); if(mods && mods.jump) drawJumpBtn();
   const b=ZBTN, ready=sprintCd<=0 && !boat, on=sprintT>0;
   bevel(b.x,b.y,b.w,b.h,ready?'#3a2c1c':'#241a10','#7a5a32','#140c06');
   drawSkillIcon('sprint',b.x,b.y,b.w);
@@ -2671,7 +2711,7 @@ function drawSprintBtn(){
   if(boat){ ctx.fillStyle='rgba(20,20,20,.6)'; ctx.fillRect(b.x,b.y,b.w,b.h); }
   ctx.strokeStyle=on?'#ffe08a':ready?'#e0b050':'#5a4632'; ctx.lineWidth=2; ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);
   ctx.font='10px Galmuri11'; ctx.textAlign='left'; ctx.fillStyle='#000'; ctx.fillRect(b.x+2,b.y+2,11,11); ctx.fillStyle=ready?'#ffe08a':'#9a8a70'; ctx.fillText('Z',b.x+4,b.y+11);
-  ctx.font='11px Galmuri11'; ctx.textAlign='center'; ctx.fillStyle=ready?'#e8dcc0':'#8a7a60'; ctx.fillText('질주', b.x+b.w/2, b.y+b.h+14);
+  ctx.font='11px Galmuri11'; ctx.textAlign='center'; ctx.fillStyle=ready?'#e8dcc0':'#8a7a60'; ctx.fillText('질주', b.x+b.w/2, b.y+b.h+(mods&&mods.jump?12:14));
 }
 function drawSkillBar(){
   drawUltBtn(); drawSprintBtn();
@@ -2836,6 +2876,7 @@ cv.addEventListener('mousedown',e=>{
       return;
     }
     if(e.button===0 && inRect(p,SKILL_BTN(3))){ useUlt(); return; }      // R 버튼 클릭 = R
+    if(e.button===0 && mods && mods.jump && inRect(p,DBTN)){ useD(); return; }   // D 버튼 클릭 = D
     if(e.button===0 && inRect(p,ZBTN)){ useZ(); return; }                 // Z 버튼 클릭 = Z
     if(e.button===0) for(let j=0;j<3;j++) if(inRect(p,SKILL_BTN(j))){ useKey('QWE'[j]); return; }   // 기술 아이콘 클릭 = 키 누름
     if(e.button===0) for(let i=0;i<heroes.length;i++) if(inRect(p,CARD(i))) selectHero(i,sh);
@@ -2918,6 +2959,7 @@ addEventListener('keydown',e=>{
   else if(c==='KeyW') useKey('W');
   else if(c==='KeyE') useKey('E');
   else if(c==='KeyZ') useZ();
+  else if(c==='KeyD') useD();
   else if(c==='KeyH') holdAll();
   else if(c==='KeyS') stopAll();
   else if(c==='KeyF') toggleFullscreen();
