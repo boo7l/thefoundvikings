@@ -830,7 +830,7 @@ const UPG = [
   {n:'룬 문신', d:'Q·W·E 스킬 대기시간 -10%', f:()=>mods.cdMul*=0.90},
   {n:'무빙 바이킹', d:'Z 질주 대기시간 -15%', f:()=>mods.sprintMul*=0.85},
   {n:'단단해지기', d:'1번 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.armor=Math.min(0.7,h.armor+0.05);}},
-  {n:'방패 전사', d:'1번 돌진 공격력 +10%, 받는 피해 -5%p (최대 -70%)', who:0, f:()=>{const h=heroes[0]; h.chargeMul=(h.chargeMul||1)*1.10; h.armor=Math.min(0.7,h.armor+0.05);}},
+  {n:'방패 전사', d:`1번 돌진 공격력 +10%, 돌진 뒤 받는 피해 감소 +5%p (기본 ${Math.round(CHARGE_DR.cut*100)}%)`, who:0, f:()=>{const h=heroes[0]; h.chargeMul=(h.chargeMul||1)*1.10; h.chargeDr=(h.chargeDr||0)+0.05;}},
   {n:'크게 돌기', d:'1번 회전 방패 범위 +20%, 피해 +25%', who:0, f:()=>{const h=heroes[0]; h.spinR*=1.20; h.spinMul*=1.25;}},
   {n:'두꺼운 보호막', d:'1번 보호막 양 +15%, 유지 시간 +1초', who:0, f:()=>{mods.guardHp*=1.15; mods.guardT+=1;}},
   {n:'날카로운 칼날', d:'2번 뒤쪽 피해 +10%p (기본 50%)', who:1, f:()=>{heroes[1].splash+=0.10;}},
@@ -1393,7 +1393,7 @@ function hit(src, t, a, noText, noFrenzy){
   if(t.kind==='hero'){
     if(t.boarded) return;
     if(t.invT>0){ if(!noText && Math.random()<0.3) texts.push({x:t.x+rnd(-6,6),y:t.y-t.r-14,txt:'무적',col:'#bfe8ff',t:0.4}); return; }   // 점프! 무적
-    a *= (1-t.armor) * (t.drT>0 ? 1-CHARGE_DR.cut : 1); t.calmT=0;
+    a *= (1-t.armor) * (t.drT>0 ? 1-Math.min(0.9,CHARGE_DR.cut+(t.chargeDr||0)) : 1); t.calmT=0;
     if(t.blk>0 && src && src.kind==='enemy'){ t.blk--; a*=1-BLOCK.cut; fx.push({type:'ring',x:t.x,y:t.y,r:t.r+6,col:'#9ec8ff',t:.25,max:.25,follow:t}); }   // 1번 방패 막기
     if(src && src.kind==='enemy' && (!t.order||t.order.type==='amove') && (!t.target||t.target.dead||dist(t,t.target)>dist(t,src))) t.target=src;
   }
@@ -2623,7 +2623,7 @@ function drawUltBtn(){
 function skillTip(h,k){
   const s=sk(h,k), A=m=>Math.round(h.atk*m);
   const D={
-    'shield.Q':`적에게 달려들어 ${A(1.5)} 피해 (공격력 ×1.5). 맞은 적은 1.5초 기절, 이어서 2초 느려짐. 보스는 피해만. 쓴 뒤 ${CHARGE_DR.time}초 동안 받는 피해 -${CHARGE_DR.cut*100}%.`,
+    'shield.Q':`적에게 달려들어 ${A(1.5)} 피해 (공격력 ×1.5). 맞은 적은 1.5초 기절, 이어서 2초 느려짐. 보스는 피해만. 쓴 뒤 ${CHARGE_DR.time}초 동안 받는 피해 -${Math.round(Math.min(0.9,CHARGE_DR.cut+((heroes[0]&&heroes[0].chargeDr)||0))*100)}%.`,
     'shield.W':`제자리에서 돌며 반경 ${Math.round(h.spinR)} 안 적 모두에게 ${A(h.spinMul)} 피해.`,
     'shield.E':`반경 ${GUARD.r} 안 아군에게 피해 ${Math.round(mods.guardHp)}을 막는 보호막 (${mods.guardT}초). 기절·속박·지속 피해·둔화 해제.`,
     'sword.Q':`적을 찍어 화살을 쏨. 앞을 막은 적은 통과하고 찍은 적이 무조건 맞음. 적 체력이 낮을수록 피해가 커짐 (${A(BOW.min)} ~ 최대 ${A(BOW.max)}). 화살로 적을 잡으면 대기시간 ${BOW.refund}초 줄어듦.`,
