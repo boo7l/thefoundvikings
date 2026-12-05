@@ -815,8 +815,10 @@ if(opt.lock===undefined) opt.lock=true;   // 커서 가두기 (기본 켜짐)
 // 게임 중에는 커서가 게임 화면 밖으로 못 나감. 진짜 커서는 숨기고 게임이 커서를 직접 그림.
 // Esc를 누르거나 다른 창으로 가면 브라우저가 잠금을 풀고 → 게임은 일시정지.
 let locked=false;
+// 전체 화면(게임 단추 또는 F11)이면 커서가 어차피 화면 밖으로 못 나가서 가두지 않음 — 가둘 때마다 브라우저가 위에 'Esc를 눌러…' 알림을 띄우기 때문
+const isFull=()=>!!document.fullscreenElement || (innerWidth>=screen.width-1 && innerHeight>=screen.height-1);
 function lockOn(){
-  if(!opt.lock || locked || state!=='play' || !cv.requestPointerLock) return;
+  if(!opt.lock || locked || state!=='play' || !cv.requestPointerLock || isFull()) return;
   try{ const r=cv.requestPointerLock(); if(r && r.catch) r.catch(()=>{}); }catch(err){}
 }
 function lockOff(){ if(document.pointerLockElement) document.exitPointerLock(); }
