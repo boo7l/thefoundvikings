@@ -109,7 +109,7 @@ const WAVE_GROW = 0.03;                                   // 웨이브를 깰 �
 // 체력 회복 (1초마다 최대 체력 대비): 1번 가만히 4%·움직이면 1% / 2번 늘 2% / 3번 가만히 1%·움직이면 4%
 const REGEN = { shield:{still:0.04, move:0.01}, sword:{still:0.02, move:0.02}, sling:{still:0.01, move:0.04}, were:{still:0.02, move:0.02} };
 // 궁극기 롱보트 (R, 웨이브당 한 번)
-const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:70, r:30,
+const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:75, r:30,
   shotEvery:0.5, shotRange:220, atk:30, /* 롱보트 자체 공격력 (1웨이브 기준) = 자동 포격 피해 */ bigCd:3, bigMul:4, /* 큰 포격 = 공격력 ×4 */ bigR:65, bigRange:320 };
 const AGGRO = { see:200, keep:300 };   // 바이킹 자동 반응: 이 거리 안 적을 알아채고, 노리던 적은 이 거리까지 쫓아감 (셋 다 같음, 사거리가 더 길면 사거리)
 // 적·보스 웨이브 성장: 웨이브마다 체력·공격력 +5%, 곱해서 쌓임 (1웨이브 = 기본값)
