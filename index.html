@@ -133,7 +133,7 @@ ENEMY.golem = { name:'돌 골렘', hp:1500, atk:28, range:30, rate:2.0, speed:40
 const GOLEM = { slamCd:10, channel:1.5, slamR:110, slamMul:1.5, stun:2,
                 zoneCd:15, zoneDelay:2, zoneR:60, root:3, dotMul:0.6 /* 1초당 공격력 × 0.6 */ };
 // 우주 약탈자 (25웨이브마다): 녹색 괴물 + 첨단 갑옷 + 총. 가까우면 주먹, 멀면 총, 가끔 충전 레이저
-ENEMY.raider = { name:'우주 약탈자', hp:1800, atk:30, range:30, rate:1.4, speed:60, r:26, cost:0, boss:true };
+ENEMY.raider = { name:'우주 약탈자', hp:1800, atk:30, range:35, rate:1.4, speed:60, r:26, cost:0, boss:true };
 const RAIDER = { gunCd:1.2, gunMin:70, gunMax:320, gunMul:0.5, gunSpd:560,
                  laserCd:12, laserFirst:6, charge:1.6, laserLen:620, laserW:36, laserMul:2.5, beamT:0.35 };
 const BOSS_ORDER = ['boss','wolfking','shaman','golem','raider'];
