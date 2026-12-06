@@ -1578,21 +1578,24 @@ function makeObstacles(){
   }
 }
 // 바닥 차지 영역(타원)에서 밀어냄
+// 부활 바위도 장애물처럼 막음 (2026-12-06)
+const ROCK_SOLID={r:15, ry:8};
+function solids(){ return rock ? obst.concat([{obst:true,k:'ult',x:rock.x,y:rock.y+2,r:ROCK_SOLID.r,ry:ROCK_SOLID.ry}]) : obst; }
 function obstPush(u){
   if(u.leap || (u.invT>0 && u.jumpT<JUMP.air)) return;
-  for(const o of obst){
+  for(const o of solids()){
     const ax=o.r+u.r*0.7, ay=o.ry+u.r*0.45, nx=(u.x-o.x)/ax, ny=(u.y-o.y)/ay, q=Math.hypot(nx,ny);
     if(q<1){ if(q<0.001){ u.y=o.y+ay; continue; } u.x=o.x+nx/q*ax; u.y=o.y+ny/q*ay; }
   }
 }
-const inObst=(x,y,pad=0)=>obst.find(o=>Math.hypot((x-o.x)/(o.r+pad),(y-o.y)/(o.ry+pad*0.65))<1);
+const inObst=(x,y,pad=0)=>solids().find(o=>Math.hypot((x-o.x)/(o.r+pad),(y-o.y)/(o.ry+pad*0.65))<1);
 function moveTo(u,tx,ty,dt,spd){
   let dx=tx-u.x, dy=ty-u.y; const d=Math.hypot(dx,dy);
   if(d<3) return true;
-  if(obst.length){
+  const SO=solids(); if(SO.length){
     if(d<70 && inObst(tx,ty,u.r)) return true;   // 장애물 안을 찍었으면 가장자리에서 멈춤
     let ux=dx/d, uy=dy/d;
-    for(const o of obst){   // 앞길을 막으면 옆으로 비켜 감
+    for(const o of SO){   // 앞길을 막으면 옆으로 비켜 감
       const rx=o.x-u.x, ry=(o.y-u.y)/(o.ry/o.r), ahead=rx*ux+ry*uy, R=o.r+u.r*0.8;
       if(ahead<=0 || ahead>R+45 || ahead>d+R) continue;
       const pl=-rx*uy+ry*ux; if(Math.abs(pl)>=R) continue;
@@ -2392,7 +2395,7 @@ function update(dt){
 
   // 밀어내기 (겹치지 않게)
   const all=(boat?[boat]:heroes.filter(h=>!h.dead && !(h.invT>0))).concat(allies, enemies.filter(e=>!e.dead));   // 점프! 중인 바이킹은 부딪힘 없음
-  if(obst.length) for(const u of all) if(u.kind!=='boat') obstPush(u);
+  if(obst.length||rock) for(const u of all) if(u.kind!=='boat') obstPush(u);
   for(let i=0;i<all.length;i++) for(let j=i+1;j<all.length;j++){
     const a=all[i], b=all[j];
     const dx=b.x-a.x, dy=b.y-a.y, d=Math.hypot(dx,dy), m=a.r+b.r;
@@ -2932,7 +2935,7 @@ function skillTip(h,k){
   const D={
     'shield.Q':()=>`적에게 달려들어 ${A(CHARGE.mul)} 피해 (공격력 ×${CHARGE.mul}). 맞은 적은 1.5초 기절, 이어서 2초 느려짐. 보스는 피해만. 쓴 뒤 ${CHARGE_DR.time}초 동안 받는 피해 -${Math.round(Math.min(0.9,CHARGE_DR.cut+((heroes[0]&&heroes[0].chargeDr)||0))*100)}%.`,
     'shield.W':()=>`제자리에서 돌며 반경 ${Math.round(h.spinR)} 안 적 모두에게 ${A(h.spinMul)} 피해.`,
-    'shield.E':()=>`반경 ${GUARD.r} 안 아군에게 피해 ${Math.round(mods.guardHp)}을 막는 보호막 (${mods.guardT}초). 기절·속박·지속 피해·둔화 해제.`,
+    'shield.E':()=>`반경 ${GUARD.r} 안 아군에게 피해 ${Math.round(mods.guardHp)}을 막는 보호막 (${mods.guardT}초). 상태이상 해제.`,
     'sword.Q':()=>`적을 찍어 화살을 쏨. 앞을 막은 적은 통과하고 찍은 적이 무조건 맞음. 적 체력이 낮을수록 피해가 커짐 (${A(BOW.min)} ~ 최대 ${A(BOW.max)}). 화살로 적을 잡으면 대기시간 ${BOW.refund}초 줄어듦.`,
     'sword.W':()=>`${FRENZY.time}초 동안 공격 속도 2배. 칼이 맞을 때마다 +${FRENZY.add}초 (최대 ${FRENZY.cap}초). 광폭 중 준 피해의 ${Math.round(FRENZY.life*100)}% 회복.`,
     'sword.E':()=>`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(SLASH.mul)} 피해. 최대 ${s.charges}회 충전 (지금 ${chOf(h,'E')}회), 연달아 쓸 땐 ${s.gap}초 간격.`,
