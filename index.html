@@ -2910,20 +2910,21 @@ function drawUltBtn(){
 function skillTip(h,k){
   const s=sk(h,k), A=m=>Math.round(h.atk*m);
   const D={
-    'shield.Q':`적에게 달려들어 ${A(CHARGE.mul)} 피해 (공격력 ×${CHARGE.mul}). 맞은 적은 1.5초 기절, 이어서 2초 느려짐. 보스는 피해만. 쓴 뒤 ${CHARGE_DR.time}초 동안 받는 피해 -${Math.round(Math.min(0.9,CHARGE_DR.cut+((heroes[0]&&heroes[0].chargeDr)||0))*100)}%.`,
-    'shield.W':`제자리에서 돌며 반경 ${Math.round(h.spinR)} 안 적 모두에게 ${A(h.spinMul)} 피해.`,
-    'shield.E':`반경 ${GUARD.r} 안 아군에게 피해 ${Math.round(mods.guardHp)}을 막는 보호막 (${mods.guardT}초). 기절·속박·지속 피해·둔화 해제.`,
-    'sword.Q':`적을 찍어 화살을 쏨. 앞을 막은 적은 통과하고 찍은 적이 무조건 맞음. 적 체력이 낮을수록 피해가 커짐 (${A(BOW.min)} ~ 최대 ${A(BOW.max)}). 화살로 적을 잡으면 대기시간 ${BOW.refund}초 줄어듦.`,
-    'sword.W':`${FRENZY.time}초 동안 공격 속도 2배. 칼이 맞을 때마다 +${FRENZY.add}초 (최대 ${FRENZY.cap}초). 광폭 중 준 피해의 ${Math.round(FRENZY.life*100)}% 회복.`,
-    'sword.E':`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(SLASH.mul)} 피해. 최대 ${s.charges}회 충전 (지금 ${chOf(h,'E')}회), 연달아 쓸 땐 ${s.gap}초 간격.`,
-    'sling.Q':`적에게 돌진해 ${A(h.dashMul)} 피해. 맞은 적은 100 밀려나고 1초 기절. 밀려난 적에게 맞은 적도 ${A(RAM_BUMP)} 피해. 보스는 피해만.`,
-    'sling.E':`동전 ${BRIBE.cost}개로 적을 우리 편으로 만듦 (지금 ${coins}개). 보스 불가, 한 번에 ${BRIBE.allies}마리까지. 동전은 바이킹이 적을 잡을 때마다 +1.`,
-    'were.Q':`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(WERE.qMul)} 피해 (공격력 ×${WERE.qMul}). 준 피해의 ${WERE.qHeal*100}%만큼 체력 회복.`,
-    'were.W':`찍은 곳으로 뛰어올라 (최대 ${s.range}) 착지한 자리 반경 ${WERE.wR} 안 적 모두에게 ${A(WERE.wMul)} 피해 (공격력 ×${WERE.wMul}). 준 피해의 ${Math.round(WERE.wHeal*100)}% 회복.`,
-    'sling.W':`찍은 방향으로 붉은 장풍 (사거리 제한 없음). 처음 맞은 적에게 ${A(PALM.mul)}, 주변 반경 ${PALM.splashR} 적에게 ${A(PALM.mul*PALM.splash)} 피해.`,
+    'shield.Q':()=>`적에게 달려들어 ${A(CHARGE.mul)} 피해 (공격력 ×${CHARGE.mul}). 맞은 적은 1.5초 기절, 이어서 2초 느려짐. 보스는 피해만. 쓴 뒤 ${CHARGE_DR.time}초 동안 받는 피해 -${Math.round(Math.min(0.9,CHARGE_DR.cut+((heroes[0]&&heroes[0].chargeDr)||0))*100)}%.`,
+    'shield.W':()=>`제자리에서 돌며 반경 ${Math.round(h.spinR)} 안 적 모두에게 ${A(h.spinMul)} 피해.`,
+    'shield.E':()=>`반경 ${GUARD.r} 안 아군에게 피해 ${Math.round(mods.guardHp)}을 막는 보호막 (${mods.guardT}초). 기절·속박·지속 피해·둔화 해제.`,
+    'sword.Q':()=>`적을 찍어 화살을 쏨. 앞을 막은 적은 통과하고 찍은 적이 무조건 맞음. 적 체력이 낮을수록 피해가 커짐 (${A(BOW.min)} ~ 최대 ${A(BOW.max)}). 화살로 적을 잡으면 대기시간 ${BOW.refund}초 줄어듦.`,
+    'sword.W':()=>`${FRENZY.time}초 동안 공격 속도 2배. 칼이 맞을 때마다 +${FRENZY.add}초 (최대 ${FRENZY.cap}초). 광폭 중 준 피해의 ${Math.round(FRENZY.life*100)}% 회복.`,
+    'sword.E':()=>`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(SLASH.mul)} 피해. 최대 ${s.charges}회 충전 (지금 ${chOf(h,'E')}회), 연달아 쓸 땐 ${s.gap}초 간격.`,
+    'sling.Q':()=>`적에게 돌진해 ${A(h.dashMul)} 피해. 맞은 적은 100 밀려나고 1초 기절. 밀려난 적에게 맞은 적도 ${A(RAM_BUMP)} 피해. 보스는 피해만.`,
+    'sling.E':()=>`동전 ${BRIBE.cost}개로 적을 우리 편으로 만듦 (지금 ${coins}개). 보스 불가, 한 번에 ${BRIBE.allies}마리까지. 동전은 바이킹이 적을 잡을 때마다 +1.`,
+    'were.Q':()=>`찍은 방향으로 ${s.range} 돌진하며 지나간 적 모두에게 ${A(WERE.qMul)} 피해 (공격력 ×${WERE.qMul}). 준 피해의 ${WERE.qHeal*100}%만큼 체력 회복.`,
+    'were.W':()=>`찍은 곳으로 뛰어올라 (최대 ${s.range}) 착지한 자리 반경 ${WERE.wR} 안 적 모두에게 ${A(WERE.wMul)} 피해 (공격력 ×${WERE.wMul}). 준 피해의 ${Math.round(WERE.wHeal*100)}% 회복.`,
+    'sling.W':()=>`찍은 방향으로 붉은 장풍 (사거리 제한 없음). 처음 맞은 적에게 ${A(PALM.mul)}, 주변 반경 ${PALM.splashR} 적에게 ${A(PALM.mul*PALM.splash)} 피해.`,
   }[h.id+'.'+k];
+  const body = D ? D() : '';   // 설명은 그 기술 것만 계산 (2026-12-06: 늑대인간 툴팁이 2번 E 계산에서 오류 나던 것)
   const how = s.type==='instant'?'누르면 바로':s.type==='unit'?`적을 찍어서 · 사거리 ${s.range} (멀면 걸어감)`:'방향을 찍어서';
-  return {title:`[${k}] ${s.name}`, right:`대기 ${Math.round(s.cd*mods.cdMul*10)/10}초`, sub:how, body:D};
+  return {title:`[${k}] ${s.name}`, right:`대기 ${Math.round(s.cd*mods.cdMul*10)/10}초`, sub:how, body};
 }
 function tipAt(p){
   const live=heroes.filter(h=>sel.has(h)&&!h.dead), h=live[0];
