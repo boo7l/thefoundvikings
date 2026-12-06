@@ -1579,7 +1579,7 @@ function makeObstacles(){
 }
 // 바닥 차지 영역(타원)에서 밀어냄
 // 부활 바위도 장애물처럼 막음 (2026-12-06)
-const ROCK_SOLID={r:15, ry:8};
+const ROCK_SOLID={r:19, ry:10};   // 선돌 밑동 그림자 크기쯤
 function solids(){ return rock ? obst.concat([{obst:true,k:'ult',x:rock.x,y:rock.y+2,r:ROCK_SOLID.r,ry:ROCK_SOLID.ry}]) : obst; }
 function obstPush(u){
   if(u.leap || (u.invT>0 && u.jumpT<JUMP.air)) return;
@@ -2253,6 +2253,13 @@ function drawRock(){
   if(r.holyT>0){ const k=.5+.5*Math.sin(r.t*5); ctx.globalAlpha=a*.12; circ(r.x,r.y,HOLY.r,'#b8ffb0'); ctx.globalAlpha=a*(.5+.4*k); ringPix(r.x,r.y,HOLY.r,HOLY.r,'#b8ffb0',true); ctx.globalAlpha=a; }
   shadowPix(r.x,r.y+4,20,6);
   if(!r.fade){ const k=.5+.5*Math.sin(r.t*8); ctx.globalAlpha=a*(.4+.4*k); ringPix(r.x,r.y+4,30+k*6,11+k*2,'#9ec4ff',false); ctx.globalAlpha=a; }
+  ctx.globalAlpha=1;
+}
+// 선돌 몸통: 유닛들과 y 순서로 섞어 그림 (뒤로 지나가면 가려짐)
+function drawRockBody(){
+  if(!rock) return;
+  const r=rock, a=r.fade>0?Math.min(1,r.fade):1;
+  ctx.globalAlpha=a;
   drawSpr(MENHIR,r.x,r.y+5);
   ctx.globalAlpha=a*(r.fade?0.4:.6+.4*Math.sin(r.t*10)); drawSpr(RUNE,r.x,r.y+5); ctx.globalAlpha=a;   // 빛나는 룬
   const c=r.caster;
@@ -2644,10 +2651,10 @@ function drawWorld(){
     }
   }
   ctx.setLineDash([]);
-  const units=[...(boat?[boat]:heroes),...allies,...enemies,...obst.filter(o=>o.k!=='pond')].sort((a,b)=>a.y-b.y);
+  const units=[...(boat?[boat]:heroes),...allies,...enemies,...obst.filter(o=>o.k!=='pond'),...(rock?[{rockBody:true,y:rock.y+4}]:[])].sort((a,b)=>a.y-b.y);
   drawRock();
   for(const d of dusts){ const k=d.t/DUST_LIFE, w=Math.round((1+k*2)*d.s)*PXS; ctx.globalAlpha=.75*(1-k*k); ctx.fillStyle=k<.4?'#c4bcb0':'#9a948a'; ctx.fillRect(Math.round(d.x-w/2),Math.round(d.y-w/2),w,w); } ctx.globalAlpha=1;   // 질주 먼지
-  for(const u of units) u.obst?drawObst(u,units):u.kind==='hero'?drawHero(u):u.kind==='boat'?drawBoat(u):drawEnemy(u);
+  for(const u of units) u.rockBody?drawRockBody():u.obst?drawObst(u,units):u.kind==='hero'?drawHero(u):u.kind==='boat'?drawBoat(u):drawEnemy(u);
   // 투사체
   for(const s of shots){
     const ang = s.a!=null ? s.a : (s.t ? Math.atan2(s.t.y-s.y, s.t.x-s.x) : 0);
