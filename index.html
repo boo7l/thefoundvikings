@@ -64,6 +64,7 @@ button{font:inherit;cursor:pointer}
 <body>
 <div id="wrap"><canvas id="c" width="1920" height="1080"></canvas></div>
 <div id="ov"></div>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <script>
 // =====================================================
 //  바이킹 설정 — 이름·색·능력치는 여기서 바꾸면 됨
@@ -205,21 +206,38 @@ async function rankApi(body){
   catch(_){ return {ok:false, why:'서버에 연결할 수 없어요'}; } finally{ clearTimeout(tm); }
 }
 const rankStore = {
-  async load(){ const r=await rankApi(RANK_ADMIN&&localStorage.getItem('vikings_admin')?{action:'top', key:localStorage.getItem('vikings_admin')}:{action:'top'}); if(!r.ok) throw new Error(r.why||'오류'); return r.top; },
+  async load(){ const r=await rankApi(isAdmin?{action:'top', atok:admTok()}:{action:'top'}); if(!r.ok) throw new Error(r.why||'오류'); return r.top; },
   async add(e){ const r=await rankApi({action:'add', name:e.name, score:e.score, wave:e.wave, deaths:e.deaths, token:rankToken}); if(!r.ok) throw new Error(r.why||'오류'); e.name=r.name; return {rank:r.rank, top:r.top}; },
 };
 // 시작 표: 새 게임을 시작할 때 서버에서 받음 (서버가 흐른 시간으로 기록을 검사)
 let rankToken=null;
 function getRankToken(){ rankToken=null; rankApi({action:'start'}).then(r=>{ if(r.ok) rankToken=r.token; }); }
-// 관리자: 주소 끝에 ?admin 을 붙이면 랭킹 창에 관리 키 칸과 삭제 단추가 나옴
-const RANK_ADMIN = /[?&]admin(?![a-z])/.test(location.search);
-async function rankDel(id){
-  const inp=document.getElementById('admKey'); const key=(inp&&inp.value.trim())||localStorage.getItem('vikings_admin')||'';
-  const r=await rankApi({action:'del', id, key});
-  if(!r.ok){ const m=document.getElementById('admMsg'); if(m) m.textContent=r.why||'오류'; return; }
-  localStorage.setItem('vikings_admin',key); showRank(null, r.top);
+// 관리자 (2026-12-06): 첫 화면 오른쪽 아래 [관리자 로그인] → 구글 로그인 → 서버가 허용한 계정이면 관리 표(7일)를 줌
+// 관리자면 랭킹 창에 죽음·걸린 시간 칸과 삭제, 일시정지 창에 오류 기록 줄이 보임
+const GOOGLE_CLIENT_ID='634851733129-m5cvp1dlv758c7uksngpa95u0cgi311m.apps.googleusercontent.com';   // 땅국지와 같은 구글 로그인
+let isAdmin=false;
+const admTok=()=>localStorage.getItem('vikings_atok')||'';
+localStorage.removeItem('vikings_admin');   // 예전 관리 키 기억 지움
+if(admTok()) rankApi({action:'admin_check', atok:admTok()}).then(r=>{ if(r.ok){ isAdmin=true; } else localStorage.removeItem('vikings_atok'); if(ov.querySelector('#admBox')) titleScreen(); });
+function admBoxHtml(){ return `<div id="admBox" style="position:absolute;right:12px;bottom:10px;font-size:12px;color:#9a8a70">${isAdmin?`관리자 · <a href="#" style="color:#9a8a70" onclick="admLogout();return false">로그아웃</a>`:`<a href="#" style="color:#7a6a50" onclick="admLogin();return false">관리자 로그인</a>`}</div>`; }
+function admLogin(){
+  const box=document.getElementById('admBox'); if(!box) return;
+  if(!(window.google&&google.accounts&&google.accounts.id)){ box.textContent='구글 로그인을 불러오는 중... 잠시 뒤 다시'; setTimeout(()=>{ if(document.getElementById('admBox')) titleScreen(); },1500); return; }
+  box.innerHTML='<div id="gBtn"></div><div id="gMsg" style="margin-top:4px"></div>';
+  google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID, callback:async resp=>{
+    const m=document.getElementById('gMsg'); if(m) m.textContent='확인 중...';
+    const r=await rankApi({action:'admin_login', cred:resp.credential});
+    if(r.ok){ localStorage.setItem('vikings_atok',r.atok); isAdmin=true; sfx('click'); titleScreen(); }
+    else if(m) m.textContent=r.why||'로그인 실패';
+  }});
+  google.accounts.id.renderButton(document.getElementById('gBtn'),{theme:'outline',size:'small',text:'signin_with',locale:'ko'});
 }
-function rankAdmView(){ const inp=document.getElementById('admKey'); if(inp) localStorage.setItem('vikings_admin',inp.value.trim()); showRank(null); }   // 관리 키 넣고 [보기] → 죽음·시간 칸
+function admLogout(){ localStorage.removeItem('vikings_atok'); isAdmin=false; titleScreen(); }
+async function rankDel(id){
+  const r=await rankApi({action:'del', id, atok:admTok()});
+  if(!r.ok){ const m=document.getElementById('admMsg'); if(m) m.textContent=r.why||'오류'; return; }
+  showRank(null, r.top);
+}
 const fmtSecs=t=>t==null?'-':(t>=3600?Math.floor(t/3600)+'시간 ':'')+Math.floor(t%3600/60)+'분 '+(t%60)+'초';
 let lastRun=null, rankBack=null;   // lastRun: 방금 끝난 판 {score, wave, kills, saved, idx}
 const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -242,12 +260,12 @@ async function showRank(back, given){
   }
   // 방금 등록한 기록: 서버가 알려 준 순위 줄 (이름·점수가 같을 때)
   const meI = lastRun&&lastRun.saved ? lastRun.rank-1 : -1;
-  const rows=L.length ? L.map((e,i)=>`<tr class="${i===meI&&e.score===lastRun.score?'me':''}"><td class="n">${i+1}</td><td>${escHtml(e.name)}</td><td class="n">${e.score.toLocaleString()}</td><td>${e.wave}</td><td>${e.date||''}</td>${RANK_ADMIN?`<td class="n">${e.deaths==null?'-':e.deaths}</td><td>${fmtSecs(e.secs)}</td>`:''}${RANK_ADMIN?`<td><a href="#" style="color:#ff8a70" onclick="rankDel(${e.id});return false">삭제</a></td>`:''}</tr>`).join('')
+  const rows=L.length ? L.map((e,i)=>`<tr class="${i===meI&&e.score===lastRun.score?'me':''}"><td class="n">${i+1}</td><td>${escHtml(e.name)}</td><td class="n">${e.score.toLocaleString()}</td><td>${e.wave}</td><td>${e.date||''}</td>${isAdmin?`<td class="n">${e.deaths==null?'-':e.deaths}</td><td>${fmtSecs(e.secs)}</td>`:''}${isAdmin?`<td><a href="#" style="color:#ff8a70" onclick="rankDel(${e.id});return false">삭제</a></td>`:''}</tr>`).join('')
     : '<tr><td colspan="5" style="text-align:center;color:#9a8a70">아직 기록이 없어요</td></tr>';
   ov.innerHTML = `<div class="box"><h2>랭킹</h2>
-    <table class="rank"><tr><th>순위</th><th>이름</th><th>점수</th><th>웨이브</th><th>날짜</th>${RANK_ADMIN?'<th>죽음</th><th>걸린 시간</th><th></th>':''}</tr>${rows}</table>
+    <table class="rank"><tr><th>순위</th><th>이름</th><th>점수</th><th>웨이브</th><th>날짜</th>${isAdmin?'<th>죽음</th><th>걸린 시간</th><th></th>':''}</tr>${rows}</table>
     <p style="font-size:12px;color:#9a8a70">상위 ${RANK_MAX}명</p>
-    ${RANK_ADMIN?`<p style="font-size:12px">관리 키 <input id="admKey" type="password" value="${escHtml(localStorage.getItem('vikings_admin')||'')}" style="width:140px"> <button onclick="rankAdmView()">보기</button> <span id="admMsg" style="color:#ff8a70"></span></p>`:''}
+    ${isAdmin?'<p id="admMsg" style="font-size:12px;color:#ff8a70"></p>':''}
     <button class="go go2" onclick="rankBack()">닫기</button></div>`;
   ov.style.display='flex';
 }
@@ -1181,7 +1199,7 @@ function pauseScreen(){
     ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button>'+(PRACTICE_BOSS?' <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''):''}
     <button class="go go2" onclick="showGuide('조작',pauseScreen)">가이드</button>
     <button class="go go2" onclick="goTitle()">메인 메뉴</button>
-    ${RANK_ADMIN?errLogHtml():""}</div>`;   // 오류 기록 줄은 관리자 주소(?admin)에서만 (2026-12-06)
+    ${isAdmin?errLogHtml():""}</div>`;   // 오류 기록 줄은 관리자로 로그인했을 때만 (2026-12-06)
   ov.style.display='flex';
 }
 function resume(){ ov.style.display='none'; state='play'; lockOn(); }
@@ -1195,7 +1213,7 @@ function titleScreen(){
     <button class="go" style="background:#4a6a30" onclick="startPractice()">연습</button></div>
     <div><button class="go go2" onclick="showGuide('조작',titleScreen)">가이드</button>
     <button class="go go2" onclick="showRank(titleScreen)">랭킹</button>
-    <button class="go go2" onclick="optScreen()">옵션</button></div></div>`;
+    <button class="go go2" onclick="optScreen()">옵션</button></div></div>${admBoxHtml()}`;
   ov.style.display='flex';
 }
 function optScreen(){
