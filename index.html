@@ -178,7 +178,7 @@ let heroes=[], enemies=[], shots=[], fx=[], texts=[], spawnQ=[];
 let wave=0, kills=0, state='title', waveActive=false, spawnT=0, spawnSides=[];
 let aim=null; // 'amove' = A 누른 뒤 지점 고르는 중
 let sel = new Set(), drag=null, mouse={x:0,y:0,in:false}, cam={x:0,y:0};
-let coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
+let deaths=0, coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
 const JUMP = { inv:1.5, cd:20, air:1.5, h:40 };   // air = 공중에 떠 있는 시간 (무적과 같게, 그동안 적과 부딪히지 않음)   // 레어 보상 점프!: 무적 시간, 대기, 공중에 뜬 시간(그림), 높이 // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
 let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}};
 // 점수: 처치 = 적 값 × 10 (보스 500) × (1 + 0.1 × (웨이브-1)) / 시간 보너스 = 기준 시간보다 빨리 끝낸 1초당 웨이브 × 10
@@ -198,8 +198,8 @@ async function rankApi(body){
   catch(_){ return {ok:false, why:'서버에 연결할 수 없어요'}; } finally{ clearTimeout(tm); }
 }
 const rankStore = {
-  async load(){ const r=await rankApi({action:'top'}); if(!r.ok) throw new Error(r.why||'오류'); return r.top; },
-  async add(e){ const r=await rankApi({action:'add', name:e.name, score:e.score, wave:e.wave, token:rankToken}); if(!r.ok) throw new Error(r.why||'오류'); e.name=r.name; return {rank:r.rank, top:r.top}; },
+  async load(){ const r=await rankApi(RANK_ADMIN&&localStorage.getItem('vikings_admin')?{action:'top', key:localStorage.getItem('vikings_admin')}:{action:'top'}); if(!r.ok) throw new Error(r.why||'오류'); return r.top; },
+  async add(e){ const r=await rankApi({action:'add', name:e.name, score:e.score, wave:e.wave, deaths:e.deaths, token:rankToken}); if(!r.ok) throw new Error(r.why||'오류'); e.name=r.name; return {rank:r.rank, top:r.top}; },
 };
 // 시작 표: 새 게임을 시작할 때 서버에서 받음 (서버가 흐른 시간으로 기록을 검사)
 let rankToken=null;
@@ -212,13 +212,15 @@ async function rankDel(id){
   if(!r.ok){ const m=document.getElementById('admMsg'); if(m) m.textContent=r.why||'오류'; return; }
   localStorage.setItem('vikings_admin',key); showRank(null, r.top);
 }
+function rankAdmView(){ const inp=document.getElementById('admKey'); if(inp) localStorage.setItem('vikings_admin',inp.value.trim()); showRank(null); }   // 관리 키 넣고 [보기] → 죽음·시간 칸
+const fmtSecs=t=>t==null?'-':(t>=3600?Math.floor(t/3600)+'시간 ':'')+Math.floor(t%3600/60)+'분 '+(t%60)+'초';
 let lastRun=null, rankBack=null;   // lastRun: 방금 끝난 판 {score, wave, kills, saved, idx}
 const escHtml=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function saveRank(){
   if(!lastRun||lastRun.saved) return;
   const inp=document.getElementById('nameIn'); const name=(inp&&inp.value.trim()||'바이킹').slice(0,NAME_MAX);
   opt.name=name; localStorage.setItem('vikings_opt', JSON.stringify(opt));
-  const e={name, score:lastRun.score, wave:lastRun.wave};
+  const e={name, score:lastRun.score, wave:lastRun.wave, deaths:lastRun.deaths};
   if(lastRun.busy) return; lastRun.busy=true; lastRun.err=null; gameOverScreen();
   try{ const res=await rankStore.add(e); lastRun.saved=true; lastRun.rank=res.rank; lastRun.top=res.top; sfx('click'); lastRun.busy=false; showRank(gameOverScreen, res.top); }
   catch(err){ lastRun.busy=false; lastRun.err=err.message; gameOverScreen(); }
@@ -233,12 +235,12 @@ async function showRank(back, given){
   }
   // 방금 등록한 기록: 서버가 알려 준 순위 줄 (이름·점수가 같을 때)
   const meI = lastRun&&lastRun.saved ? lastRun.rank-1 : -1;
-  const rows=L.length ? L.map((e,i)=>`<tr class="${i===meI&&e.score===lastRun.score?'me':''}"><td class="n">${i+1}</td><td>${escHtml(e.name)}</td><td class="n">${e.score.toLocaleString()}</td><td>${e.wave}</td><td>${e.date||''}</td>${RANK_ADMIN?`<td><a href="#" style="color:#ff8a70" onclick="rankDel(${e.id});return false">삭제</a></td>`:''}</tr>`).join('')
+  const rows=L.length ? L.map((e,i)=>`<tr class="${i===meI&&e.score===lastRun.score?'me':''}"><td class="n">${i+1}</td><td>${escHtml(e.name)}</td><td class="n">${e.score.toLocaleString()}</td><td>${e.wave}</td><td>${e.date||''}</td>${RANK_ADMIN?`<td class="n">${e.deaths==null?'-':e.deaths}</td><td>${fmtSecs(e.secs)}</td>`:''}${RANK_ADMIN?`<td><a href="#" style="color:#ff8a70" onclick="rankDel(${e.id});return false">삭제</a></td>`:''}</tr>`).join('')
     : '<tr><td colspan="5" style="text-align:center;color:#9a8a70">아직 기록이 없어요</td></tr>';
   ov.innerHTML = `<div class="box"><h2>랭킹</h2>
-    <table class="rank"><tr><th>순위</th><th>이름</th><th>점수</th><th>웨이브</th><th>날짜</th></tr>${rows}</table>
+    <table class="rank"><tr><th>순위</th><th>이름</th><th>점수</th><th>웨이브</th><th>날짜</th>${RANK_ADMIN?'<th>죽음</th><th>걸린 시간</th><th></th>':''}</tr>${rows}</table>
     <p style="font-size:12px;color:#9a8a70">상위 ${RANK_MAX}명</p>
-    ${RANK_ADMIN?`<p style="font-size:12px">관리 키 <input id="admKey" type="password" value="${escHtml(localStorage.getItem('vikings_admin')||'')}" style="width:140px"> <span id="admMsg" style="color:#ff8a70"></span></p>`:''}
+    ${RANK_ADMIN?`<p style="font-size:12px">관리 키 <input id="admKey" type="password" value="${escHtml(localStorage.getItem('vikings_admin')||'')}" style="width:140px"> <button onclick="rankAdmView()">보기</button> <span id="admMsg" style="color:#ff8a70"></span></p>`:''}
     <button class="go go2" onclick="rankBack()">닫기</button></div>`;
   ov.style.display='flex';
 }
@@ -1403,13 +1405,13 @@ function addWere(){
 function startGame(){
   practice=false; getRankToken(); makeObstacles(); clock=0;
   heroes = HEROES.map(mkHero); enemies=[]; shots=[]; fx=[]; texts=[]; spawnQ=[];
-  wave=0; kills=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
+  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
   centerOn(heroes); ov.style.display='none'; audioInit(); bgmStart(); nextWave();
 }
 function gameOver(){
   state='over'; const reached = wave; bgmStop(); sfx('lose'); lockOff();
   const nb = !practice && score>best.score; if(nb){ best={score, wave:reached}; localStorage.setItem('vikings_best2', JSON.stringify(best)); }
-  lastRun={score, wave:reached, kills, nb, saved:false, practice};
+  lastRun={score, wave:reached, kills, nb, saved:false, practice, deaths};
   gameOverScreen();
 }
 function gameOverScreen(){
@@ -1495,6 +1497,7 @@ function hit(src, t, a, noText, noFrenzy){
     if(t.kind==='boat'){ t.dead=false; texts.push({x:t.x,y:t.y-40,txt:'롱보트 파괴!',col:'#ff8a7a',t:1.5,big:true}); endBoat(); return; }
     if(t.kind==='hero' && t.channel){ t.channel=null; if(rock) rock.fail=1; texts.push({x:t.x,y:t.y-46,txt:'집중 실패!',col:'#ff8a7a',t:1.5,big:true}); }
     if(t.kind==='hero'){ sfx('down'); sel.delete(t); texts.push({x:t.x,y:t.y-30,txt:`${t.id==='were'?'늑대인간':t.name} 쓰러짐!`,col:'#ff8a7a',t:1.5,big:true});
+      if(t.id!=='were') deaths++;   // 1·2·3번이 쓰러진 횟수 (랭킹 등록 때 보냄, 관리자만 봄)
       if(!practice && t.id!=='were'){ const lose=Math.round(score*DEATH_LOSS); if(lose>0){ score-=lose; texts.push({x:t.x,y:t.y-50,txt:`점수 -${lose}`,col:'#ff8a7a',t:1.5}); } }   // 쓰러질 때마다 지금 점수의 1% 감점, 늑대인간은 예외 (2026-12-06)
       if(t.id==='were') heroes=heroes.filter(x=>x!==t); }   // 늑대인간은 다시 안 생김
     else if(t.kind==='enemy'){
