@@ -183,6 +183,7 @@ const JUMP = { inv:1.5, cd:20, air:1.5, h:40 };   // air = 공중에 떠 있는 
 let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}};
 // 점수: 처치 = 적 값 × 10 (보스 500) × (1 + 0.1 × (웨이브-1)) / 시간 보너스 = 기준 시간보다 빨리 끝낸 1초당 웨이브 × 10
 const SCORE = { perCost:10, boss:500, waveAdd:0.1, spare:25, timePer:10 };
+const DEATH_LOSS = 0.01;   // 바이킹(늑대인간 제외)이 쓰러질 때마다 지금 점수의 1%를 깎음
 let score=0, waveTime=0, wavePar=0, lastBonus=null;
 // 최고 기록: 점수 기준 (그때 웨이브도 같이)
 let best = JSON.parse(localStorage.getItem('vikings_best2')||'null') || {score:0, wave:0};
@@ -883,13 +884,13 @@ function endWave(){
   const alive = heroes.filter(h=>!h.dead);
   const cx = alive.reduce((s,h)=>s+h.x,0)/alive.length, cy = alive.reduce((s,h)=>s+h.y,0)/alive.length;
   heroes.forEach((h,i)=>{
-    if(h.dead){ h.dead=false; h.hp=h.maxHp*0.5; h.x=cx+(i-1)*30; h.y=cy+20; h.order=null; h.queue=[]; h.target=null; h.dash=null; }
-    else h.hp=Math.min(h.maxHp, h.hp+h.maxHp*0.35);
-    h.cd={Q:0,W:0,E:0}; fillCharges(h); h.frenzyT=0; h.shieldT=0; h.shieldHp=0; h.dash=null;
+    if(h.dead){ h.dead=false; h.hp=h.maxHp*0.5; h.x=cx+(i-1)*30; h.y=cy+20; h.order=null; h.queue=[]; h.target=null; h.dash=null; h.cd={Q:0,W:0,E:0}; fillCharges(h); }   // 죽었다 살아나면 쿨타임 초기화
+    else h.hp=Math.min(h.maxHp, h.hp+h.maxHp*0.30);   // 살아 있던 바이킹 30% 회복 (2026-12-06, 35에서)
+    h.frenzyT=0; h.shieldT=0; h.shieldHp=0; h.dash=null;   // 살아 있던 바이킹의 쿨타임·충전은 그대로 이어짐 (2026-12-06)
   });
   allies.forEach(a=>burst(a.x,a.y,'#ffe08a',10)); allies=[];   // 매수한 적은 웨이브가 끝나면 떠남 (동전은 남음)
   rock=null; heroes.forEach(h=>{ h.channel=null; h.stunT=0; h.rootT=0; h.dotT=0; }); rHeld=false; zones=[];
-  sprintT=0; sprintCd=0; jumpCd=0; heroes.forEach(h=>h.invT=0); shots=[]; lines=[]; sfx('win');
+  sprintT=0; heroes.forEach(h=>h.invT=0); shots=[]; lines=[]; sfx('win');
   state='between'; lockOff(); showUpgrades();
 }
 
@@ -1494,6 +1495,7 @@ function hit(src, t, a, noText, noFrenzy){
     if(t.kind==='boat'){ t.dead=false; texts.push({x:t.x,y:t.y-40,txt:'롱보트 파괴!',col:'#ff8a7a',t:1.5,big:true}); endBoat(); return; }
     if(t.kind==='hero' && t.channel){ t.channel=null; if(rock) rock.fail=1; texts.push({x:t.x,y:t.y-46,txt:'집중 실패!',col:'#ff8a7a',t:1.5,big:true}); }
     if(t.kind==='hero'){ sfx('down'); sel.delete(t); texts.push({x:t.x,y:t.y-30,txt:`${t.id==='were'?'늑대인간':t.name} 쓰러짐!`,col:'#ff8a7a',t:1.5,big:true});
+      if(!practice && t.id!=='were'){ const lose=Math.round(score*DEATH_LOSS); if(lose>0){ score-=lose; texts.push({x:t.x,y:t.y-50,txt:`점수 -${lose}`,col:'#ff8a7a',t:1.5}); } }   // 쓰러질 때마다 지금 점수의 1% 감점, 늑대인간은 예외 (2026-12-06)
       if(t.id==='were') heroes=heroes.filter(x=>x!==t); }   // 늑대인간은 다시 안 생김
     else if(t.kind==='enemy'){
       kills++; sfx('kill'); score+=killScore(t);
