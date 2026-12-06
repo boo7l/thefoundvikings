@@ -1747,7 +1747,7 @@ function updMob(e,dt){
   if(d>e.range) moveTo(e,t.x,t.y,dt,spd);
   else if(e.atkT<=0){
     e.atkT=e.rate*(rage?BERSERK.rate:1); e.face=t.x>e.x?1:-1; e.swing=0.18;
-    if(e.type==='archer' && !ally){   // 적 궁수: 쏜 순간 바이킹이 있던 곳으로 곧게 → 움직이면 피할 수 있음 (2026-12-06)
+    if(e.type==='archer'){   // 궁수(매수한 궁수도): 쏜 순간 상대가 있던 곳으로 곧게 → 움직이면 피할 수 있음 (2026-12-06)
       const dx=t.x-e.x, dy=(t.y-6)-(e.y-6), L=Math.hypot(dx,dy)||1;
       lines.push({kind:'earrow', x:e.x, y:e.y-6, vx:dx/L, vy:dy/L, left:e.range+ARCHER.extra, spd:ARCHER.shotSpd, from:e, dmg:e.atk});
     }
@@ -2253,7 +2253,8 @@ function update(dt){
   for(const L of lines){
     const step=Math.min(L.left,L.spd*dt); L.x+=L.vx*step; L.y+=L.vy*step; L.left-=step;
     if(L.kind==='earrow'){   // 적 궁수 화살: 처음 닿은 바이킹·롱보트·매수한 적에게 (점프 중·배에 탄 바이킹은 지나감)
-      const foes=(boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded && !(h.invT>0))).concat(allies.filter(a=>!a.dead));
+      const foes = L.from.kind==='ally' ? enemies.filter(o=>!o.dead)   // 매수한 궁수 화살은 적에게
+        : (boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded && !(h.invT>0))).concat(allies.filter(a=>!a.dead));
       const f=foes.find(f=>Math.hypot(f.x-L.x,(f.y-6)-L.y)<f.r+4);
       if(f){ L.gone=true; hit(L.from,f,L.dmg); }
       else if(L.left<=0 || L.x<-60 || L.x>WW+60 || L.y<-60 || L.y>WH+60) L.gone=true;
