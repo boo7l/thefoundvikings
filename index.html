@@ -1354,9 +1354,10 @@ function startPractice(){
   spawnQ=[]; waveActive=false; enemies=[]; wave=0; coins=BRIBE.max;
   banner={text:'연습 모드',t:2.5};
   const cx=WW/2, cy=WH/2, H=[];
-  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; H.push({x:cx+260+Math.cos(a)*48, y:cy+Math.sin(a)*48}); } // 모여 있는 무리 (범위 기술용)
-  for(let i=0;i<4;i++) H.push({x:cx-40+i*55, y:cy-200});                                              // 한 줄 (활·장풍·뒤쪽 피해용)
-  H.push({x:cx-230, y:cy-120}); H.push({x:cx-200, y:cy+170});                                          // 따로 선 것
+  // 2026-12-06: 시작하자마자 바이킹이 알아서 덤비지 않게 모두 알아채는 거리(AGGRO.see 200)보다 멀리 (가장 가까운 것도 약 240), 화면 안에는 보이게
+  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2; H.push({x:cx+340+Math.cos(a)*48, y:cy+Math.sin(a)*48}); } // 모여 있는 무리 (범위 기술용)
+  for(let i=0;i<4;i++) H.push({x:cx-285-i*55, y:cy});                                                // 한 줄, 왼쪽에 가로로 (활·장풍·뒤쪽 피해용)
+  H.push({x:cx-200, y:cy-200}); H.push({x:cx-250, y:cy+220});                                          // 따로 선 것
   dummyHomes=H.map(p=>({...p,e:null,t:2}));
 }
 // 연습: 빠른 쿨타임 켜기/끄기 (화면 오른쪽 위 버튼 또는 T) — 켜면 모든 기술 대기시간 1초
