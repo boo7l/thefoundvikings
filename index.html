@@ -1496,7 +1496,7 @@ function hit(src, t, a, noText, noFrenzy){
     burst(t.x,t.y,t.kind==='hero'?t.color:'#a33',14);
     if(t.kind==='boat'){ t.dead=false; texts.push({x:t.x,y:t.y-40,txt:'롱보트 파괴!',col:'#ff8a7a',t:1.5,big:true}); endBoat(); return; }
     if(t.kind==='hero' && t.channel){ t.channel=null; if(rock) rock.fail=1; texts.push({x:t.x,y:t.y-46,txt:'집중 실패!',col:'#ff8a7a',t:1.5,big:true}); }
-    if(t.kind==='hero'){ sfx('down'); sel.delete(t); texts.push({x:t.x,y:t.y-30,txt:`${t.id==='were'?'늑대인간':t.name} 쓰러짐!`,col:'#ff8a7a',t:1.5,big:true});
+    if(t.kind==='hero'){ sfx('down'); sel.delete(t); texts.push({x:t.x,y:t.y-30,txt:'쓰러짐!',col:'#ff8a7a',t:1.5,big:true});
       if(t.id!=='were') deaths++;   // 1·2·3번이 쓰러진 횟수 (랭킹 등록 때 보냄, 관리자만 봄)
       if(!practice && t.id!=='were'){ const lose=Math.round(score*DEATH_LOSS); if(lose>0){ score-=lose; texts.push({x:t.x,y:t.y-50,txt:`점수 -${lose}`,col:'#ff8a7a',t:1.5}); } }   // 쓰러질 때마다 지금 점수의 1% 감점, 늑대인간은 예외 (2026-12-06)
       if(t.id==='were') heroes=heroes.filter(x=>x!==t); }   // 늑대인간은 다시 안 생김
