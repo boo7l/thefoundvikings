@@ -1229,7 +1229,7 @@ function guideHtml(tab){
     <h3>선택·이동</h3><table>
       <tr><th>드래그 / 클릭</th><td>바이킹 선택 (Shift 누르면 더하기·빼기)</td></tr>
       <tr><th>1 · 2 · 3 / 4</th><td>한 명 선택 / 모두 선택 — 같은 숫자를 두 번 누르면 시점이 그 바이킹에게${WERE_GUIDE?'<br>늑대인간이 있으면 4 = 늑대인간, 5 = 모두 선택':''}</td></tr>
-      <tr><th>오른쪽 클릭</th><td>이동, 적을 누르면 공격</td></tr>
+      <tr><th>오른쪽 클릭</th><td>이동, 적을 누르면 공격. 누른 채 끌면 이동 지점이 커서를 따라감 (미니맵에서도)</td></tr>
       <tr><th>A → 클릭</th><td>공격 이동: 가다가 만난 적과 싸우고 다시 감</td></tr>
       <tr><th>Shift + 명령</th><td>명령 예약: 차례대로 수행 (선택하면 경로가 점선으로 보임)</td></tr>
       <tr><th>S</th><td>정지: 하던 이동·공격·예약을 지우고 그 자리에 섬. 가까이 온 적에는 알아서 반응</td></tr>
@@ -2290,7 +2290,12 @@ function update(dt){
     }
     clampCam();
   }
-  if(state!=='play') return;
+  if(state!=='play'){ rmbDrag=null; return; }
+  if(rmbDrag && (rmbDrag.t-=dt)<=0){   // 오른쪽 끌기: 커서 자리로 이동 지점 갱신 (미니맵에서 시작했으면 미니맵 기준)
+    rmbDrag.t=RMB_GAP;
+    if(rmbDrag.mm){ const q={x:clamp(mouse.x,MM.x,MM.x+MM.w), y:clamp(mouse.y,MM.y,MM.y+MM.h)}; orderMove({x:(q.x-MM.x)/MM.w*WW, y:(q.y-MM.y)/MM.h*WH},'move',false,true); }
+    else if(mouse.y<FH){ const w=toWorld(mouse); orderMove({x:clamp(w.x,0,WW), y:clamp(w.y,0,WH)},'move',false,true); }
+  }
   sprintCd=Math.max(0,sprintCd-dt); sprintT=Math.max(0,sprintT-dt); jumpCd=Math.max(0,jumpCd-dt);
 
   if(waveActive) waveTime+=dt;
@@ -3132,6 +3137,7 @@ addEventListener('contextmenu',e=>e.preventDefault()); // 보상·옵션 창 위
 cv.addEventListener('mouseenter',()=>mouse.in=true);
 cv.addEventListener('mouseleave',()=>{ if(!locked) mouse.in=false; });
 let mmDrag=false;
+let rmbDrag=null;   // 오른쪽 단추를 누른 채 끌면 이동 지점이 커서를 따라 계속 바뀜 (AOS식, 2026-12-06)
 cv.addEventListener('mousedown',e=>{
   if(state==='play' && opt.lock && !locked) lockOn();   // 잠금이 풀려 있으면 클릭할 때 다시 가둠
   const p=pos(e); mouse.x=p.x; mouse.y=p.y;
@@ -3146,7 +3152,7 @@ cv.addEventListener('mousedown',e=>{
       const w={x:(p.x-MM.x)/MM.w*WW, y:(p.y-MM.y)/MM.h*WH};
       if(e.button===0 && aim==='amove'){ orderMove(w,'amove',sh); if(!sh) aim=null; }
       else if(e.button===0){ mmDrag=true; minimapJump(p); }
-      else if(e.button===2) orderMove(w,'move',sh);
+      else if(e.button===2){ orderMove(w,'move',sh); if(!sh) rmbDrag={t:RMB_GAP, mm:true}; }
       return;
     }
     if(e.button===0 && inRect(p,SKILL_BTN(3))){ useUlt(); return; }      // R 버튼 클릭 = R
@@ -3166,7 +3172,7 @@ cv.addEventListener('mousedown',e=>{
   if(e.button===2 || (e.button===0 && aim==='amove')){
     const isA = e.button===0;
     if(en) orderAttack(en,sh);
-    else orderMove(w, isA?'amove':'move', sh);
+    else { orderMove(w, isA?'amove':'move', sh); if(!isA && !sh) rmbDrag={t:RMB_GAP, mm:false}; }
     if(isA && !sh) aim=null;   // Shift 누르고 있으면 A 지점을 계속 찍을 수 있음
     return;
   }
@@ -3179,12 +3185,14 @@ function orderAttack(en,shift){
   list.forEach(h=>giveOrder(h,{type:'attack',t:en},shift));
   fx.push({type:'ping',x:en.x,y:en.y+en.r*0.8,col:'#ff5040',t:.4,max:.4});
 }
-function orderMove(w,type,shift){
-  if(boat){ boat.dest={x:w.x,y:w.y}; fx.push({type:'ping',x:w.x,y:w.y,col:'#8ad0ff',t:.4,max:.4}); return; }
+const RMB_GAP=0.08;   // 오른쪽 끌기: 이동 지점을 다시 정하는 간격(초)
+function orderMove(w,type,shift,quiet){
+  const pt=quiet?.15:.4;   // 끌기 중엔 짧은 표시
+  if(boat){ boat.dest={x:w.x,y:w.y}; fx.push({type:'ping',x:w.x,y:w.y,col:'#8ad0ff',t:pt,max:pt}); return; }
   const list=liveSel(); if(!list.length) return;
   const offs = list.length===1?[[0,0]]:list.length===2?[[-23,0],[23,0]]:list.length===3?[[0,-26],[-29,18],[29,18]]:[[-25,-22],[25,-22],[-25,22],[25,22]];   // 4명(늑대인간 있을 때)은 네모
   list.forEach((h,i)=>giveOrder(h,{type, x:clamp(w.x+offs[i][0],h.r,WW-h.r), y:clamp(w.y+offs[i][1],h.r,WH-h.r), best:1e9, stall:0},shift));
-  fx.push({type:'ping',x:w.x,y:w.y,col:type==='amove'?'#ffb040':'#7dff7d',t:.4,max:.4});
+  fx.push({type:'ping',x:w.x,y:w.y,col:type==='amove'?'#ffb040':'#7dff7d',t:pt,max:pt});
 }
 addEventListener('mousemove',e=>{
   if(locked){   // 잠금 중: 움직인 만큼 게임 커서를 옮기고 화면 끝에서 멈춤
@@ -3196,6 +3204,7 @@ addEventListener('mousemove',e=>{
   if(drag){ drag.x2=clamp(p.x,0,W); drag.y2=clamp(p.y,0,FH); }
 });
 addEventListener('mouseup',e=>{
+  if(e.button===2){ rmbDrag=null; return; }
   if(e.button!==0) return;
   mmDrag=false;
   if(!drag) return;
