@@ -1181,7 +1181,7 @@ function pauseScreen(){
     ${practice?'<button class="go" style="background:#4a6a30" onclick="practiceUpScreen()">보상 고르기</button>'+(PRACTICE_BOSS?' <button class="go" style="background:#6a3030" onclick="practiceBossScreen()">보스 부르기</button>':''):''}
     <button class="go go2" onclick="showGuide('조작',pauseScreen)">가이드</button>
     <button class="go go2" onclick="goTitle()">메인 메뉴</button>
-    ${errLogHtml()}</div>`;
+    ${RANK_ADMIN?errLogHtml():""}</div>`;   // 오류 기록 줄은 관리자 주소(?admin)에서만 (2026-12-06)
   ov.style.display='flex';
 }
 function resume(){ ov.style.display='none'; state='play'; lockOn(); }
