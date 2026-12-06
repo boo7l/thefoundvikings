@@ -186,6 +186,7 @@ let heroes=[], enemies=[], shots=[], fx=[], texts=[], spawnQ=[];
 let wave=0, kills=0, state='title', waveActive=false, spawnT=0, spawnSides=[];
 let aim=null; // 'amove' = A 누른 뒤 지점 고르는 중
 let sel = new Set(), drag=null, mouse={x:0,y:0,in:false}, cam={x:0,y:0};
+let dusts=[]; const DUST_LIFE=0.45;   // Z 질주 먼지
 let deaths=0, coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
 const JUMP = { inv:1.5, cd:20, air:1.5, h:40 };   // air = 공중에 떠 있는 시간 (무적과 같게, 그동안 적과 부딪히지 않음)   // 레어 보상 점프!: 무적 시간, 대기, 공중에 뜬 시간(그림), 높이 // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
 let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}};
@@ -942,7 +943,7 @@ function endWave(){
   });
   allies.forEach(a=>burst(a.x,a.y,'#ffe08a',10)); allies=[];   // 매수한 적은 웨이브가 끝나면 떠남 (동전은 남음)
   rock=null; heroes.forEach(h=>{ h.channel=null; h.stunT=0; h.rootT=0; h.dotT=0; }); rHeld=false; zones=[];
-  sprintT=0; heroes.forEach(h=>h.invT=0); shots=[]; lines=[]; sfx('win');
+  sprintT=0; dusts=[]; heroes.forEach(h=>h.invT=0); shots=[]; lines=[]; sfx('win');
   state='between'; lockOff(); showUpgrades();
 }
 
@@ -1459,7 +1460,7 @@ function addWere(){
 function startGame(){
   practice=false; getRankToken(); makeObstacles(); clock=0;
   heroes = HEROES.map(mkHero); enemies=[]; shots=[]; fx=[]; texts=[]; spawnQ=[];
-  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
+  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; dusts=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
   centerOn(heroes); ov.style.display='none'; audioInit(); bgmStart(); nextWave();
 }
 function gameOver(){
@@ -2316,6 +2317,10 @@ function update(dt){
     else if(mouse.y<FH){ const w=toWorld(mouse); orderMove({x:clamp(w.x,0,WW), y:clamp(w.y,0,WH)},'move',false,true); }
   }
   sprintCd=Math.max(0,sprintCd-dt); sprintT=Math.max(0,sprintT-dt); jumpCd=Math.max(0,jumpCd-dt);
+  // 질주 중 발 뒤로 회색 먼지 (작게 일었다 퍼지며 사라짐)
+  for(const d of dusts){ d.t+=dt; d.x+=d.vx*dt; d.y+=d.vy*dt; } dusts=dusts.filter(d=>d.t<DUST_LIFE);
+  if(sprintT>0 && !boat) heroes.forEach(h=>{ if(h.dead||!h.moving) return; h.dustT=(h.dustT||0)-dt; if(h.dustT>0) return; h.dustT=0.07;
+    dusts.push({x:h.x-h.face*h.r*0.6+(Math.random()-.5)*4, y:h.y+h.r*0.8-1+(Math.random()-.5)*3, vx:-h.face*(10+Math.random()*12), vy:-(4+Math.random()*6), t:0, s:1+Math.random()}); });
 
   if(waveActive) waveTime+=dt;
   spawnT-=dt; clock+=dt;
@@ -2510,10 +2515,6 @@ function drawHero(h){
   const top = heroTop(h)+bob;
   if(sel.has(h)) ringPix(h.x,h.y+h.r*0.8,h.r+5,(h.r+5)*0.42,'#7dff5a',false);
   shadowPix(h.x,h.y+h.r*0.8,h.r*0.9,h.r*0.36);
-  if(sprintT>0 && h.moving){ // 질주 중 바람 줄
-    ctx.fillStyle='rgba(255,230,140,.75)';
-    for(let i=-1;i<=1;i++) ctx.fillRect(h.face>0?h.x-h.r-16:h.x+h.r+4, h.y+i*6, 12, PXS);
-  }
   if(h.chillEnd>clock){ ctx.globalAlpha=.35; drawSpr(tintOf(heroSpr(h),'#8fd8ff'),h.x,h.y+h.r*0.8+bob,1,h.face<0); ctx.globalAlpha=1; }   // 얼음 감속: 파랗게
   if(h.invT>0){ ctx.globalAlpha=.3+.25*Math.sin(performance.now()/50); drawSpr(tintOf(heroSpr(h),'#ffffff'),h.x,h.y+h.r*0.8+bob,1,h.face<0); ctx.globalAlpha=1; }   // 무적: 하얗게 반짝
   if(h.frenzyT>0){ ctx.globalAlpha=.35+.2*Math.sin(performance.now()/70); drawSpr(tintOf(heroSpr(h),'#ff3020'),h.x,h.y+h.r*0.8+bob,1.18,h.face<0); ctx.globalAlpha=1; }   // 광폭: 빨간 아우라
@@ -2642,6 +2643,7 @@ function drawWorld(){
   ctx.setLineDash([]);
   const units=[...(boat?[boat]:heroes),...allies,...enemies,...obst.filter(o=>o.k!=='pond')].sort((a,b)=>a.y-b.y);
   drawRock();
+  for(const d of dusts){ const k=d.t/DUST_LIFE, w=Math.round((1+k*2)*d.s)*PXS; ctx.globalAlpha=.75*(1-k*k); ctx.fillStyle=k<.4?'#c4bcb0':'#9a948a'; ctx.fillRect(Math.round(d.x-w/2),Math.round(d.y-w/2),w,w); } ctx.globalAlpha=1;   // 질주 먼지
   for(const u of units) u.obst?drawObst(u,units):u.kind==='hero'?drawHero(u):u.kind==='boat'?drawBoat(u):drawEnemy(u);
   // 투사체
   for(const s of shots){
