@@ -2455,6 +2455,11 @@ function drawEnemy(e){
     ctx.restore(); ctx.globalAlpha=.9; ringPix(e.x,e.y,GOLEM.slamR,GOLEM.slamR*0.55,'#ffb060',false); ctx.globalAlpha=1;
   }
   if(ally) ringPix(e.x,e.y+e.r*0.8,e.r+5,(e.r+5)*0.42,'#ffd040',false);
+  else if(state==='play'){   // 공격 대상 표시 (2026-12-06): 선택한 바이킹이 공격 명령으로 노리는 적 = 빨간 고리, 커서를 올린 적 = 점선 고리
+    const tgt=heroes.some(h=>sel.has(h)&&!h.dead&&h.order&&h.order.type==='attack'&&h.order.t===e);
+    if(tgt){ ringPix(e.x,e.y+e.r*0.8,e.r+5,(e.r+5)*0.42,'#ff3a2a',false); ringPix(e.x,e.y+e.r*0.8,e.r+7,(e.r+7)*0.42,'#ff8a70',false); }
+    else if(mouse.in && mouse.y<FH && dist(toWorld(mouse),e)<e.r+8) ringPix(e.x,e.y+e.r*0.8,e.r+5,(e.r+5)*0.42,'#ff9a8a',true);
+  }
   shadowPix(e.x,e.y+e.r*0.8,e.r*0.95,e.r*0.38);
   const spr = e.type==='spear' && e.swing>0 ? SPEAR_EMPTY : (ENEMY_SPR[e.type]||WOLF);   // 투창병은 던진 뒤 빈손
   const shake = e.type==='golem'&&e.chan>0 ? Math.round(rnd(-1,1))*PXS : 0;
@@ -2464,6 +2469,7 @@ function drawEnemy(e){
   if(e.type==='golem'&&e.chan>0){ ctx.globalAlpha=.25+.2*Math.sin(performance.now()/60); drawSpr(tintOf(spr,'#ff9a40'),ex,ey,1,fl); ctx.globalAlpha=1; }
   if(e.type==='bomber'&&e.fuse>0){ ctx.globalAlpha=.35+.35*Math.sin(performance.now()/40); drawSpr(tintOf(spr,'#ff5020'),ex,ey,1,fl); ctx.globalAlpha=1;   // 곧 터짐
     ctx.globalAlpha=.25; ringPix(e.x,e.y,BOMBER.r,BOMBER.r*0.55,'#ff8040',false); ctx.globalAlpha=1; }
+  if(e.markT>clock){ const k=(e.markT-clock)/MARK_T; ctx.globalAlpha=.55*k*(0.6+0.4*Math.sin(clock*40)); drawSpr(tintOf(spr,'#ff3020'),ex,ey,1,fl); ctx.globalAlpha=1; }   // 방금 공격 명령 받은 적: 빨갛게 깜빡임
   if(e.type==='berserker'&&e.raged){ ctx.globalAlpha=.3+.1*Math.sin(performance.now()/90); drawSpr(tintOf(spr,'#ff2a10'),ex,ey,1,fl); ctx.globalAlpha=1; }
   if(e.flash>0){ ctx.globalAlpha=.6; drawSpr(tintOf(spr,'#ffffff'),ex,ey,1,fl); ctx.globalAlpha=1; }
   const top=enemyTop(e);
@@ -2519,7 +2525,7 @@ function drawWorld(){
     ctx.strokeStyle='#2a1c10'; ctx.lineWidth=6; ctx.strokeRect(-3,-3,WW+6,WH+6); ctx.strokeStyle='#7a5a32'; ctx.lineWidth=2; ctx.strokeRect(-7,-7,WW+14,WH+14); }
   // 바닥 효과
   for(const f of fx){
-    if(f.type==='ping'){ const k=f.t/f.max; ringPix(f.x,f.y,14*k+4,(14*k+4)*.45,f.col,false); }
+    if(f.type==='ping'){ const k=f.t/f.max, R=f.big?(f.big+6)+18*k:14*k+4; ringPix(f.x,f.y,R,R*.45,f.col,false); }   // 공격 명령 핑은 적 크기에서 오므라듦
     if(f.type==='trail'){ /* 아래 */ }
   }
   // 연못 (바닥)
@@ -3179,11 +3185,13 @@ cv.addEventListener('mousedown',e=>{
   if(e.button===0) drag={x:p.x,y:p.y,x2:p.x,y2:p.y,shift:sh};
 });
 function liveSel(){ return [...sel].filter(h=>!h.dead); }
+const MARK_T=0.6;   // 공격 명령을 받은 적이 빨갛게 깜빡이는 시간(초)
 function orderAttack(en,shift){
   if(boat){ boat.dest={x:en.x,y:en.y}; return; }
   const list=liveSel(); if(!list.length) return;
   list.forEach(h=>giveOrder(h,{type:'attack',t:en},shift));
-  fx.push({type:'ping',x:en.x,y:en.y+en.r*0.8,col:'#ff5040',t:.4,max:.4});
+  en.markT=clock+MARK_T;   // 빨갛게 깜빡임
+  fx.push({type:'ping',x:en.x,y:en.y+en.r*0.8,col:'#ff5040',t:.5,max:.5,big:en.r});
 }
 const RMB_GAP=0.08;   // 오른쪽 끌기: 이동 지점을 다시 정하는 간격(초)
 function orderMove(w,type,shift,quiet){
