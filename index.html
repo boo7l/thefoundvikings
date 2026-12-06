@@ -151,6 +151,8 @@ const GOLEM = { slamCd:10, channel:1.5, slamR:110, slamMul:1.5, stun:2,
 ENEMY.raider = { name:'우주 약탈자', hp:1800, atk:35, range:40, rate:1.3, speed:65, r:26, cost:0, boss:true };
 const RAIDER = { gunCd:1, gunMin:70, gunMax:330, gunMul:0.5, gunSpd:560, shootSlow:0.5 /* 총 거리 안에 적이 있으면(사격 중) 이동 속도 × */,
                  laserCd:12, laserFirst:6, charge:1.7, laserLen:620, laserW:36, laserMul:2.6, beamT:0.35 };
+// 늑대 우두머리 돌진 할퀴기: cd초마다 바이킹 쪽으로 warn초 경고선 → 길이 len 직선 돌진, 선 위 모두 공격력 × mul + 옆으로 push 밀림
+const WK_CLAW = { cd:9, first:5, warn:1, len:350, mul:1.3, push:60, spd:900 };
 const BOSS_ORDER = ['boss','wolfking','shaman','golem','raider'];
 // 서리 거인 얼음 덩이: 멀리 있는 바이킹 발밑을 노려 던짐. 떨어질 곳을 미리 원으로 보여 줌
 // 늪 주술사 독 늪: 바이킹 하나 발밑에 독 웅덩이. 잠깐 차오른 뒤 몇 초 동안 안에 있으면 느려지고 계속 피해
@@ -1308,7 +1310,8 @@ function guideHtml(tab){
     <h3>보스 — 5웨이브마다 차례로</h3><table>
       <tr><th>5 · 서리 거인</th><td>때릴 때 주변 바이킹에게도 절반 피해<br>
         <b>얼음 덩이</b>: ${ICE.cd}초마다 멀리 있는 바이킹 발밑에 하늘색 원 → ${ICE.delay}초 뒤 얼음이 떨어져 원 안 피해 + ${ICE.slowT}초 동안 이동 속도 -${Math.round(ICE.slow*100)}%. 원 밖으로 비키기</td></tr>
-      <tr><th>10 · 늑대 우두머리</th><td>빠름. 7초마다 울부짖어 늑대 3마리를 부름</td></tr>
+      <tr><th>10 · 늑대 우두머리</th><td>빠름. 7초마다 울부짖어 늑대 3마리를 부름<br>
+        <b>돌진 할퀴기</b>: ${WK_CLAW.cd}초마다 바이킹 쪽으로 ${WK_CLAW.warn}초 동안 주황 경고선 → 길이 ${WK_CLAW.len} 직선 돌진, 선 위 모두 피해 + 옆으로 밀려남. 선 밖으로 비키기</td></tr>
       <tr><th>15 · 늪 주술사</th><td>멀리서 구슬을 쏘면 맞은 자리 주변까지 피해. 8초마다 주변 적 체력 15% 회복<br>
         <b>독 늪</b>: ${SWAMP.cd}초마다 바이킹 발밑에 독 웅덩이 → ${SWAMP.time}초 동안 안에 있으면 느려지고 계속 피해</td></tr>
       <tr><th>20 · 돌 골렘</th><td><b>내려찍기</b>: ${GOLEM.slamCd}초마다 ${GOLEM.channel}초 정신 집중 (바닥에 주황 범위) → 반경 ${GOLEM.slamR} 안 피해 + ${GOLEM.stun}초 기절<br>
@@ -1753,7 +1756,7 @@ function updMob(e,dt){
   if(e.kb){ kbStep(e,dt); return; }
   if(e.stunT>0) return; // 기절
   const foes = ally ? enemies : (boat?[boat]:heroes.filter(h=>!h.dead)).concat(allies);
-  if(!ally){ bossSkill(e,dt); if(e.type==='golem' && golemSkill(e,dt)) return; if(e.type==='raider' && raiderSkill(e,dt)) return; }
+  if(!ally){ bossSkill(e,dt); if(e.type==='golem' && golemSkill(e,dt)) return; if(e.type==='raider' && raiderSkill(e,dt)) return; if(e.type==='wolfking' && wolfkingSkill(e,dt)) return; }
   const tg=e.target;
   const bad = !tg || tg.dead || (tg.kind==='enemy')!==ally || (!ally && ((boat&&tg.kind==='hero')||(!boat&&tg.kind==='boat')));
   if(bad || e.retT<=0){ e.retT=1; e.target=nearest(foes,e,ally?400:1e9); }
@@ -1848,6 +1851,35 @@ function bomberBoom(e){
   burst(e.x,e.y,'#ffb040',24); burst(e.x,e.y,'#555',12); fx.push({type:'ring',x:e.x,y:e.y,r:BOMBER.r,col:'#ffb040',t:.35,max:.35}); sfx('boom');
   e.hp=0; e.dead=true;
 }
+function wolfkingSkill(e,dt){   // 돌진 할퀴기 (울부짖음은 bossSkill에서 따로 돎)
+  if(e.clawT===undefined){ e.clawT=WK_CLAW.first; e.clawWarn=0; e.clawRun=null; }
+  const foes=(boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded && !(h.invT>0))).concat(allies.filter(a=>!a.dead));
+  if(e.clawWarn>0){   // 경고 중: 가만히
+    e.clawWarn-=dt; if(e.clawZone) e.clawZone.t=Math.max(0,e.clawWarn);
+    if(e.clawWarn<=0){ if(e.clawZone) e.clawZone.gone=true; e.clawZone=null; e.clawRun={ang:e.clawAng, left:WK_CLAW.len, hit:new Set()}; sfx('dash'); }
+    return true;
+  }
+  if(e.clawRun){   // 돌진: 지나가며 닿은 상대마다 한 번씩 피해 + 옆으로 밀기
+    const D=e.clawRun, cx=Math.cos(D.ang), cy=Math.sin(D.ang), step=Math.min(D.left, WK_CLAW.spd*dt);
+    const ox=e.x, oy=e.y; e.x=clamp(e.x+cx*step, e.r, WW-e.r); e.y=clamp(e.y+cy*step, e.r, WH-e.r); D.left-=step; e.moving=true; e.face=cx>=0?1:-1;
+    if(Math.random()<dt*30) burst(e.x,e.y+e.r*0.8,'#a8a090',1);
+    for(const u of foes){ if(D.hit.has(u) || dist(u,e)>e.r+u.r*0.6) continue;
+      D.hit.add(u); hit(e,u,e.atk*WK_CLAW.mul); fx.push({type:'slash2',x:u.x,y:u.y-6,a:D.ang,t:.25,max:.25});
+      if(!u.dead && u.kind!=='boat'){ const side=Math.sign(-(u.x-e.x)*cy+(u.y-e.y)*cx)||1; u.x=clamp(u.x-cy*side*WK_CLAW.push, u.r, WW-u.r); u.y=clamp(u.y+cx*side*WK_CLAW.push, u.r, WH-u.r); } }
+    if(D.left<=0 || Math.hypot(e.x-ox,e.y-oy)<step*0.5) e.clawRun=null;   // 다 갔거나 벽에 막힘
+    return true;
+  }
+  e.clawT-=dt;
+  if(e.clawT<=0){
+    const tg=nearest(foes,e,WK_CLAW.len);
+    if(!tg){ e.clawT=1; return false; }
+    e.clawT=WK_CLAW.cd; e.clawWarn=WK_CLAW.warn; e.clawAng=Math.atan2(tg.y-e.y,tg.x-e.x); e.face=tg.x>e.x?1:-1;
+    e.clawZone={kind:'claw', x:e.x, y:e.y, ang:e.clawAng, len:WK_CLAW.len, w:e.r*2, t:WK_CLAW.warn, max:WK_CLAW.warn, from:e};
+    zones.push(e.clawZone); sfx('charge'); texts.push({x:e.x,y:e.y-e.r-26,txt:'돌진 할퀴기!',col:'#ff9a70',t:1.2,big:true});
+    return true;
+  }
+  return false;
+}
 function raiderSkill(e,dt){
   if(e.gunT===undefined){ e.gunT=1; e.laserT=RAIDER.laserFirst; e.chan=0; }
   const foes=(boat?[boat]:heroes.filter(h=>!h.dead && !h.boarded)).concat(allies);
@@ -1872,6 +1904,7 @@ function raiderSkill(e,dt){
 function updZones(dt){
   for(const z of zones){
     z.t-=dt;
+    if(z.kind==='claw'){ z.t+=dt; if(z.from.dead) z.gone=true; continue; }   // 늑대 우두머리 경고선: 시간은 wolfkingSkill이 맞춤 (기절 중엔 멈춤)
     if(z.kind==='laser'){   // 충전 끝 → 선 위 모두에게 큰 피해, 잠깐 빔이 보임
       if(!z.done && z.t<=0){ z.done=true; z.t=RAIDER.beamT; z.max=RAIDER.beamT; sfx('boom');
         const cx=Math.cos(z.ang), cy=Math.sin(z.ang);
@@ -2495,6 +2528,15 @@ function drawWorld(){
   // 골렘 마법진 (바닥)
   for(const z of zones){
     const now=performance.now()/1000;
+    if(z.kind==='claw'){   // 늑대 우두머리 돌진 경고선 (차오름)
+      const ex=z.x+Math.cos(z.ang)*z.len, ey=z.y+Math.sin(z.ang)*z.len, p=1-z.t/z.max;
+      ctx.save(); ctx.lineCap='butt';
+      ctx.globalAlpha=.16+.1*Math.sin(now*16); ctx.strokeStyle='#ff6a40'; ctx.lineWidth=z.w; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(ex,ey); ctx.stroke();
+      ctx.globalAlpha=.45; ctx.beginPath(); ctx.moveTo(z.x,z.y); ctx.lineTo(z.x+(ex-z.x)*p,z.y+(ey-z.y)*p); ctx.stroke();
+      ctx.globalAlpha=.9; ctx.strokeStyle='#ffd0b0'; ctx.lineWidth=1.5; ctx.setLineDash([6,5]);
+      for(const sgn of [-1,1]){ const ox=-Math.sin(z.ang)*z.w/2*sgn, oy=Math.cos(z.ang)*z.w/2*sgn; ctx.beginPath(); ctx.moveTo(z.x+ox,z.y+oy); ctx.lineTo(ex+ox,ey+oy); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.restore(); ctx.globalAlpha=1; continue;
+    }
     if(z.kind==='laser'){   // 충전 중: 깜빡이며 차오르는 경고선 / 발사: 굵은 빔
       const ex=z.x+Math.cos(z.ang)*z.len, ey=z.y+Math.sin(z.ang)*z.len;
       ctx.save(); ctx.lineCap='butt';
