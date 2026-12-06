@@ -498,14 +498,23 @@ const WOLFKING = makeSprite(46,28,P=>{   // 늑대 우두머리: 짙은 털, 흰
   P.px(38,10,'#ffd040'); P.px(39,10,'#ffd040');
   for(const x of [30,33,36]) { P.px(x,3,'#ffd040'); P.px(x,4,'#ffd040'); P.px(x+1,4,'#ffd040'); }
 });
-const FROST = makeSprite(46,52,P=>{   // 서리 거인: 얼음빛 큰 몸, 흰 수염, 머리 위 얼음 가시
-  P.rect(12,43,8,7,'#5a7c98'); P.rect(26,43,8,7,'#5a7c98');
-  P.ell(23,30,15,15,'#8fb8d8'); P.ell(23,34,10,8,'#a8cce6');
-  P.rect(2,22,8,18,'#7aa4c4'); P.rect(36,22,8,18,'#7aa4c4'); P.rect(1,37,9,6,'#6a94b4'); P.rect(36,37,9,6,'#6a94b4');
-  P.ell(23,15,9,8,'#8fb8d8');
-  P.px(19,14,'#40c0ff'); P.px(20,14,'#40c0ff'); P.px(26,14,'#40c0ff'); P.px(27,14,'#40c0ff');
-  for(let y=0;y<10;y++){ const w=9-y; P.rect(23-w,18+y,w*2,1,'#e8f6ff'); }   // 흰 수염 (아래로 좁아짐)
-  for(const [x,h] of [[15,5],[19,8],[23,10],[27,8],[31,5]]) for(let k=0;k<h;k++) P.px(x+(k>h-3?0:0),8-k,k<2?'#b8dcf4':'#e8f8ff');
+const FROST = makeSprite(50,54,P=>{   // 서리 거인: 푸른 피부 거인, 털 허리옷·장화, 길게 늘어진 흰 수염, 얼음 왕관, 오른손 얼음 몽둥이
+  const SK='#8fb8d8', SKD='#6f98bc', SKL='#b4d4ec', FUR='#d8d0c0', FURD='#a89c88', ICE='#dff6ff', ICEB='#7fd0ff';
+  P.rect(14,46,9,6,FURD); P.rect(27,46,9,6,FURD); P.rect(14,46,9,2,FUR); P.rect(27,46,9,2,FUR);   // 털 장화
+  P.rect(15,40,7,7,SKD); P.rect(28,40,7,7,SKD);                                                  // 다리
+  P.ell(25,28,13,12,SK); P.ell(25,26,9,6,SKL);                                                   // 몸통
+  P.rect(12,36,26,6,FURD); P.rect(12,36,26,2,FUR); for(let x=13;x<38;x+=4) P.px(x,42,FURD);       // 털 허리옷
+  P.ell(9,22,6,5,ICE); P.ell(41,22,6,5,ICE); P.px(6,18,ICE); P.px(9,17,ICE); P.px(44,18,ICE); P.px(41,17,ICE);   // 얼음 어깨
+  P.rect(4,24,7,14,SK); P.rect(4,24,2,14,SKD); P.ell(7,39,4,3,SKD);                              // 왼팔·주먹
+  P.rect(39,24,7,12,SK); P.rect(44,24,2,12,SKD); P.ell(42,37,4,3,SKD);                           // 오른팔·주먹
+  P.line(45,40,48,22,'#9ad8f4',3); P.ell(48,18,3,6,ICE); P.px(47,13,ICEB); P.px(49,15,ICEB); P.px(46,20,ICEB);   // 얼음 몽둥이
+  P.ell(25,13,7,7,SK); P.rect(19,11,13,2,'#e8f6ff');                                             // 머리·서리 눈썹
+  P.px(22,13,'#40c0ff'); P.px(23,13,'#40c0ff'); P.px(27,13,'#40c0ff'); P.px(28,13,'#40c0ff');
+  for(let y=0;y<15;y++){ const w=Math.max(1,7-Math.floor(y*0.45)); P.rect(25-w,16+y,w*2,1,'#f0faff'); P.px(25-w,16+y,'#c8e4f4'); P.px(24+w,16+y,'#c8e4f4'); }   // 긴 흰 수염
+  P.px(23,20,'#c8e4f4'); P.px(24,23,'#c8e4f4'); P.px(26,21,'#c8e4f4'); P.px(25,26,'#c8e4f4');   // 수염 결
+  P.rect(20,15,4,2,'#e8f6ff'); P.rect(27,15,4,2,'#e8f6ff');                                    // 콧수염
+  for(const [x,h] of [[19,3],[22,5],[25,7],[28,5],[31,3]]){ for(let k=0;k<h;k++) P.px(x,6-k,k===h-1?ICE:ICEB); P.px(x+1,6,ICEB); }   // 얼음 왕관
+  P.rect(18,6,15,2,ICEB);
 });
 const SHAMAN = makeSprite(32,42,P=>{   // 늪 주술사: 보라 두건, 초록 얼굴, 빛나는 구슬 지팡이
   P.rect(8,36,5,4,'#2a1a3a'); P.rect(15,36,5,4,'#2a1a3a');
