@@ -212,7 +212,7 @@ const rankStore = {
 let rankToken=null;
 function getRankToken(){ rankToken=null; rankApi({action:'start'}).then(r=>{ if(r.ok) rankToken=r.token; }); }
 // 관리자: 주소 끝에 ?admin 을 붙이면 랭킹 창에 관리 키 칸과 삭제 단추가 나옴
-const RANK_ADMIN = /[?&]admin/.test(location.search);
+const RANK_ADMIN = /[?&]admin(?![a-z])/.test(location.search);
 async function rankDel(id){
   const inp=document.getElementById('admKey'); const key=(inp&&inp.value.trim())||localStorage.getItem('vikings_admin')||'';
   const r=await rankApi({action:'del', id, key});
