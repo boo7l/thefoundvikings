@@ -111,7 +111,7 @@ const WAVE_GROW = 0.03;                                   // 웨이브를 깰 �
 const REGEN = { shield:{still:0.04, move:0.01}, sword:{still:0.02, move:0.02}, sling:{still:0.01, move:0.04}, were:{still:0.02, move:0.02} };
 // 궁극기 롱보트 (R, 웨이브당 한 번)
 const HOLY = { time:10, r:150, heal:0.05 };
-const UP2 = { boatHp:0.5, burnT:3, burn:0.6 /* Q 큰 포격 맞은 적 불: 시간, 총 피해 = 큰 포격 피해 × */, holyR:250, holyAtk:0.25 };   // 궁극기 2단계 강화 (2026-12-08): 강철 롱보트 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
+const UP2 = { boatHp:0.5, burnT:3, burn:0.6 /* Q 큰 포격 맞은 적 불: 시간, 총 피해 = 큰 포격 피해 × */, holyR:250, holyAtk:0.25 };   // 궁극기 2단계 강화 (2026-12-08): 라그나로크가 간다! 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
 const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:75, r:30,
   shotEvery:0.5, shotRange:220, atk:30, /* 롱보트 자체 공격력 (1웨이브 기준) = 자동 포격 피해 */ bigCd:3, bigMul:4, /* 큰 포격 = 공격력 ×4 */ bigR:65, bigRange:320 };
 const AGGRO = { see:200, keep:300 };   // 바이킹 자동 반응: 이 거리 안 적을 알아채고, 노리던 적은 이 거리까지 쫓아감 (셋 다 같음, 사거리가 더 길면 사거리)
@@ -973,7 +973,7 @@ const UPG = [
   {n:'부활', d:'궁극기 부활을 얻음. 이제 Tab으로 롱보트·부활을 골라 씀 (웨이브마다 하나)', rare:true, once:true, ult:'rock', f:()=>gainUlt('rock')},
   {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, need:'boat', f:()=>{mods.boatShots=2;}},
   {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, need:'rock', f:()=>{mods.holy=true;}},
-  {n:'강철 롱보트', d:`롱보트 체력 +${UP2.boatHp*100}%. Q 큰 포격에 맞은 적은 ${UP2.burnT}초 동안 불타 큰 포격 피해의 ${UP2.burn*100}%를 더 받음`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatBurn=true;}},
+  {n:'라그나로크가 간다!', d:`롱보트 체력 +${UP2.boatHp*100}%. Q 큰 포격에 맞은 적은 ${UP2.burnT}초 동안 불타 큰 포격 피해의 ${UP2.burn*100}%를 더 받음`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatBurn=true;}},
   {n:'축복받은 바위', d:`신성한 힘 범위 ${HOLY.r} → ${UP2.holyR}, 그 안 바이킹 공격력 +${UP2.holyAtk*100}%`, rare:true, once:true, need:'rock', after:'신성한 힘', f:()=>{mods.holyR=UP2.holyR; mods.holyAtk=UP2.holyAtk;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
   {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.4초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
@@ -1321,7 +1321,7 @@ function guideHtml(tab){
       <li>${n(BOAT.shotEvery+'초')}마다 ${n(BOAT.shotRange)} 안 가장 가까운 적에게 자동 포격</li>
       <li>Q: ${n(BOAT.bigRange)} 범위 안에 큰 포격, 반경 ${n(BOAT.bigR)} (대기 ${n(BOAT.bigCd+'초')})</li>
       <li>시간이 끝나거나 부서지면 그 자리에 내림</li>
-      ${rareLi('이중 포격')}${rareLi('강철 롱보트')}</ul>
+      ${rareLi('이중 포격')}${rareLi('라그나로크가 간다!')}</ul>
     <p><b>R : </b><span class="sk">부활</span> — R을 누르면 <b>커서 위치</b>에 신비한 바위가 솟음 (선택한 바이킹, 여럿이면 낮은 번호. 사정거리 ${n(ROCK.range)}, 멀면 걸어가서 씀). 그 바이킹은 그 자리에서 ${n(ROCK.channel+'초')} 정신 집중 (그동안 아무것도 못 함).</p>
     <ul><li>끝나면 <b>모든 바이킹 부활 + 체력 가득</b>, 셋이 바위를 감싸며 섬</li>
       <li>집중 중 그 바이킹이 쓰러지면 실패 (궁극기는 쓴 것으로 침)</li>
@@ -1790,7 +1790,7 @@ function updMob(e,dt){
   e.moving=false;
   e.atkT-=dt; e.swing-=dt; e.flash-=dt; e.slowT-=dt; e.retT-=dt; e.stunT-=dt; e.skillT-=dt;
   if(e.shieldT>0){ e.shieldT-=dt; if(e.shieldT<=0) e.shieldHp=0; }
-  if(e.burnN>0){ e.burnTick-=dt; if(Math.random()<dt*8) burst(e.x,e.y-e.r*0.5,'#ff8030',1);   // 강철 롱보트 불: 0.5초마다
+  if(e.burnN>0){ e.burnTick-=dt; if(Math.random()<dt*8) burst(e.x,e.y-e.r*0.5,'#ff8030',1);   // 라그나로크가 간다! 불: 0.5초마다
     if(e.burnTick<=0){ e.burnTick=0.5; e.burnN--; hit(boat||heroes[0],e,e.burnHit,true); if(e.dead) return; } }
   if((e.kb || e.stunT>0) && (e.cavWarn>0 || e.cavRun)) cavCancel(e,true);   // 돌격 기병: 기절·밀려나면 돌격이 끊김
   if(e.kb){ kbStep(e,dt); return; }
@@ -2453,7 +2453,7 @@ function update(dt){
   allies=allies.filter(e=>!e.dead);
 
   for(const f of fx){ if(f.type==='bigshot' && f.t-dt<=0){
-      for(const e of enemies) if(!e.dead && Math.hypot(e.x-f.x,e.y-f.y)-e.r<f.r) { hit(boat||heroes[0],e,f.dmg); if(mods.boatBurn && !e.dead){ e.burnN=Math.round(UP2.burnT/0.5); e.burnHit=f.dmg*UP2.burn/e.burnN; e.burnTick=0.5; } }   // 강철 롱보트: 불 (다시 맞으면 새로)
+      for(const e of enemies) if(!e.dead && Math.hypot(e.x-f.x,e.y-f.y)-e.r<f.r) { hit(boat||heroes[0],e,f.dmg); if(mods.boatBurn && !e.dead){ e.burnN=Math.round(UP2.burnT/0.5); e.burnHit=f.dmg*UP2.burn/e.burnN; e.burnTick=0.5; } }   // 라그나로크가 간다!: 불 (다시 맞으면 새로)
       fx.push({type:'ring',x:f.x,y:f.y,r:f.r,col:'#ffb040',t:.4,max:.4}); burst(f.x,f.y,'#ffb040',24); sfx('boom');
     }
     f.t-=dt; if(f.type==='p'){ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vx*=.92; f.vy*=.92; } }
