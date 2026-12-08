@@ -111,7 +111,7 @@ const WAVE_GROW = 0.03;                                   // 웨이브를 깰 �
 const REGEN = { shield:{still:0.04, move:0.01}, sword:{still:0.02, move:0.02}, sling:{still:0.01, move:0.04}, were:{still:0.02, move:0.02} };
 // 궁극기 롱보트 (R, 웨이브당 한 번)
 const HOLY = { time:10, r:150, heal:0.05 };
-const UP2 = { boatHp:0.5, boatRange:0.3, holyR:250, holyAtk:0.25 };   // 궁극기 2단계 강화 (2026-12-08): 강철 롱보트 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
+const UP2 = { boatHp:0.5, burnT:3, burn:0.6 /* Q 큰 포격 맞은 적 불: 시간, 총 피해 = 큰 포격 피해 × */, holyR:250, holyAtk:0.25 };   // 궁극기 2단계 강화 (2026-12-08): 강철 롱보트 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
 const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:75, r:30,
   shotEvery:0.5, shotRange:220, atk:30, /* 롱보트 자체 공격력 (1웨이브 기준) = 자동 포격 피해 */ bigCd:3, bigMul:4, /* 큰 포격 = 공격력 ×4 */ bigR:65, bigRange:320 };
 const AGGRO = { see:200, keep:300 };   // 바이킹 자동 반응: 이 거리 안 적을 알아채고, 노리던 적은 이 거리까지 쫓아감 (셋 다 같음, 사거리가 더 길면 사거리)
@@ -191,7 +191,7 @@ let sel = new Set(), drag=null, mouse={x:0,y:0,in:false}, cam={x:0,y:0};
 let dusts=[]; const DUST_LIFE=0.45;   // Z 질주 먼지
 let deaths=0, coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
 const JUMP = { inv:1.5, cd:20, air:1.5, h:40 };   // air = 공중에 떠 있는 시간 (무적과 같게, 그동안 적과 부딪히지 않음)   // 레어 보상 점프!: 무적 시간, 대기, 공중에 뜬 시간(그림), 높이 // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
-let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}, boatRange:1, holyR:HOLY.r, holyAtk:0, ults:[]};
+let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}, holyR:HOLY.r, holyAtk:0, ults:[]};
 // 점수: 처치 = 적 값 × 10 (보스 500) × (1 + 0.1 × (웨이브-1)) / 시간 보너스 = 기준 시간보다 빨리 끝낸 1초당 웨이브 × 10
 const SCORE = { perCost:10, boss:500, waveAdd:0.1, spare:25, timePer:10 };
 const DEATH_LOSS = 0.01;   // 바이킹(늑대인간 제외)이 쓰러질 때마다 지금 점수의 1%를 깎음
@@ -973,7 +973,7 @@ const UPG = [
   {n:'부활', d:'궁극기 부활을 얻음. 이제 Tab으로 롱보트·부활을 골라 씀 (웨이브마다 하나)', rare:true, once:true, ult:'rock', f:()=>gainUlt('rock')},
   {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, need:'boat', f:()=>{mods.boatShots=2;}},
   {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, need:'rock', f:()=>{mods.holy=true;}},
-  {n:'강철 롱보트', d:`롱보트 체력 +${UP2.boatHp*100}%, 자동 포격·Q 큰 포격 사거리 +${UP2.boatRange*100}%`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatRange*=1+UP2.boatRange;}},
+  {n:'강철 롱보트', d:`롱보트 체력 +${UP2.boatHp*100}%. Q 큰 포격에 맞은 적은 ${UP2.burnT}초 동안 불타 큰 포격 피해의 ${UP2.burn*100}%를 더 받음`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatBurn=true;}},
   {n:'축복받은 바위', d:`신성한 힘 범위 ${HOLY.r} → ${UP2.holyR}, 그 안 바이킹 공격력 +${UP2.holyAtk*100}%`, rare:true, once:true, need:'rock', after:'신성한 힘', f:()=>{mods.holyR=UP2.holyR; mods.holyAtk=UP2.holyAtk;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
   {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.4초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
@@ -1450,7 +1450,7 @@ function practiceUpClear(){   // 바이킹 능력치·보상 효과를 처음으
   heroes.forEach((h,i)=>{ const b=mkHero(HEROES[i],i), ratio=h.hp/h.maxHp;
     for(const k of ['maxHp','atk','range','rate','speed','armor','spinR','spinMul','splash','dashMul']) h[k]=b[k];
     h.hp=h.dead?0:h.maxHp*ratio; });
-  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, boatRange:1, holyR:HOLY.r, holyAtk:0, ults:['boat','rock']};
+  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, holyR:HOLY.r, holyAtk:0, ults:['boat','rock']};
   upTaken=new Set(); practiceUps={}; practiceUpScreen();
 }
 function mkDummy(h){
@@ -1471,9 +1471,9 @@ function addWere(){
   texts.push({x:h.x,y:h.y-40,txt:'늑대인간 합류!',col:'#e0c090',t:1.6,big:true});
 }
 function startGame(){
-  practice=false; getRankToken(); makeObstacles(); clock=0;
+  practice=false; getRankToken(); makeObstacles(); clock=0; boat=null; rock=null;   // 앞 게임의 롱보트·바위가 남지 않게
   heroes = HEROES.map(mkHero); enemies=[]; shots=[]; fx=[]; texts=[]; spawnQ=[];
-  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; dusts=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, boatRange:1, holyR:HOLY.r, holyAtk:0, ults:[]}; upTaken=new Set(); sel=new Set(heroes);
+  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; dusts=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, holyR:HOLY.r, holyAtk:0, ults:[]}; upTaken=new Set(); sel=new Set(heroes);
   centerOn(heroes); ov.style.display='none'; audioInit(); bgmStart(); nextWave();
 }
 function gameOver(){
@@ -1790,6 +1790,8 @@ function updMob(e,dt){
   e.moving=false;
   e.atkT-=dt; e.swing-=dt; e.flash-=dt; e.slowT-=dt; e.retT-=dt; e.stunT-=dt; e.skillT-=dt;
   if(e.shieldT>0){ e.shieldT-=dt; if(e.shieldT<=0) e.shieldHp=0; }
+  if(e.burnN>0){ e.burnTick-=dt; if(Math.random()<dt*8) burst(e.x,e.y-e.r*0.5,'#ff8030',1);   // 강철 롱보트 불: 0.5초마다
+    if(e.burnTick<=0){ e.burnTick=0.5; e.burnN--; hit(boat||heroes[0],e,e.burnHit,true); if(e.dead) return; } }
   if((e.kb || e.stunT>0) && (e.cavWarn>0 || e.cavRun)) cavCancel(e,true);   // 돌격 기병: 기절·밀려나면 돌격이 끊김
   if(e.kb){ kbStep(e,dt); return; }
   if(e.stunT>0) return; // 기절
@@ -2320,7 +2322,7 @@ function updBoat(dt){
   if(b.dest && moveTo(b,b.dest.x,b.dest.y,dt,BOAT.speed)) b.dest=null;
   b.x=clamp(b.x,b.r,WW-b.r); b.y=clamp(b.y,b.r,WH-b.r);
   if(b.fireT<=0){
-    const ts=enemies.filter(e=>!e.dead && dist(e,b)<=BOAT.shotRange*mods.boatRange).sort((p,q)=>dist(p,b)-dist(q,b)).slice(0,mods.boatShots||1);   // 이중 포격이면 2명
+    const ts=enemies.filter(e=>!e.dead && dist(e,b)<=BOAT.shotRange).sort((p,q)=>dist(p,b)-dist(q,b)).slice(0,mods.boatShots||1);   // 이중 포격이면 2명
     if(ts.length){ b.fireT=BOAT.shotEvery; b.face=ts[0].x>b.x?1:-1; sfx('cannon');
       ts.forEach((t,i)=>shots.push({kind:'ball',x:b.x+(i?b.face*-14:0),y:b.y-20,t,from:b,dmg:b.atk,spd:520})); }
   }
@@ -2331,9 +2333,9 @@ function updBoat(dt){
 function boatBig(at){
   const b=boat; if(!b || b.bigT>0) return;
   let w = at || null;
-  if(!w){ const t=nearest(enemies,b,(BOAT.bigRange*mods.boatRange)); if(!t) return; w={x:t.x,y:t.y}; }
+  if(!w){ const t=nearest(enemies,b,BOAT.bigRange); if(!t) return; w={x:t.x,y:t.y}; }
   const dd=Math.hypot(w.x-b.x,w.y-b.y);
-  if(dd>(BOAT.bigRange*mods.boatRange)){ w={x:b.x+(w.x-b.x)/dd*(BOAT.bigRange*mods.boatRange), y:b.y+(w.y-b.y)/dd*(BOAT.bigRange*mods.boatRange)}; }
+  if(dd>BOAT.bigRange){ w={x:b.x+(w.x-b.x)/dd*BOAT.bigRange, y:b.y+(w.y-b.y)/dd*BOAT.bigRange}; }
   b.bigT=cdOf(BOAT.bigCd); sfx('cannon');
   fx.push({type:'bigshot',x:w.x,y:w.y,sx:b.x,sy:b.y-20,t:.5,max:.5,r:BOAT.bigR,dmg:b.atk*BOAT.bigMul});
 }
@@ -2451,7 +2453,7 @@ function update(dt){
   allies=allies.filter(e=>!e.dead);
 
   for(const f of fx){ if(f.type==='bigshot' && f.t-dt<=0){
-      for(const e of enemies) if(!e.dead && Math.hypot(e.x-f.x,e.y-f.y)-e.r<f.r) hit(boat||heroes[0],e,f.dmg);
+      for(const e of enemies) if(!e.dead && Math.hypot(e.x-f.x,e.y-f.y)-e.r<f.r) { hit(boat||heroes[0],e,f.dmg); if(mods.boatBurn && !e.dead){ e.burnN=Math.round(UP2.burnT/0.5); e.burnHit=f.dmg*UP2.burn/e.burnN; e.burnTick=0.5; } }   // 강철 롱보트: 불 (다시 맞으면 새로)
       fx.push({type:'ring',x:f.x,y:f.y,r:f.r,col:'#ffb040',t:.4,max:.4}); burst(f.x,f.y,'#ffb040',24); sfx('boom');
     }
     f.t-=dt; if(f.type==='p'){ f.x+=f.vx*dt; f.y+=f.vy*dt; f.vx*=.92; f.vy*=.92; } }
@@ -2738,9 +2740,9 @@ function drawWorld(){
   { const want = aim ? 'none' : ''; if(cv.style.cursor!==want) cv.style.cursor=want; }
   if(aim==='boatQ' && !boat) aim=null;
   if(aim==='boatQ' && mouse.in){   // 큰 포격 고르는 중: 롱보트 둘레 사정거리 + 커서 자리 포격 범위
-    const wm=toWorld(mouse), dd=Math.hypot(wm.x-boat.x,wm.y-boat.y), k=dd>(BOAT.bigRange*mods.boatRange)?(BOAT.bigRange*mods.boatRange)/dd:1;
+    const wm=toWorld(mouse), dd=Math.hypot(wm.x-boat.x,wm.y-boat.y), k=dd>BOAT.bigRange?BOAT.bigRange/dd:1;
     const bx=(boat.x-cam.x)*zoom, by=(boat.y-cam.y)*zoom, tx=(boat.x+(wm.x-boat.x)*k-cam.x)*zoom, ty=(boat.y+(wm.y-boat.y)*k-cam.y)*zoom;
-    ctx.globalAlpha=.7; ringPix(bx,by,(BOAT.bigRange*mods.boatRange)*zoom,(BOAT.bigRange*mods.boatRange)*zoom,'#ffe08a',true);
+    ctx.globalAlpha=.7; ringPix(bx,by,BOAT.bigRange*zoom,BOAT.bigRange*zoom,'#ffe08a',true);
     ctx.globalAlpha=.18; circ(tx,ty,BOAT.bigR*zoom,'#ff8c28'); ctx.globalAlpha=.95; ringPix(tx,ty,BOAT.bigR*zoom,BOAT.bigR*zoom,'#ffb060',false); ctx.globalAlpha=1;
     const {x,y}=mouse; drawMid(aimSpr('#ffb060'),x,y);
     textOut('큰 포격',x+16,y-10,'#ffe08a',12,'left');
@@ -2998,7 +3000,7 @@ function tipAt(p){
   const live=heroes.filter(h=>sel.has(h)&&!h.dead), h=live[0];
   for(let j=0;j<3;j++) if(inRect(p,SKILL_BTN(j))){
     if(boat){ if(j===0) return {b:SKILL_BTN(0), t:{title:'[Q] 큰 포격', right:`대기 ${BOAT.bigCd}초`, sub:'커서 쪽으로',
-      body:`커서 쪽 ${(BOAT.bigRange*mods.boatRange)} 안에 큰 포격. 반경 ${BOAT.bigR} 안 적 모두 피해.`}}; return null; }
+      body:`커서 쪽 ${BOAT.bigRange} 안에 큰 포격. 반경 ${BOAT.bigR} 안 적 모두 피해.`}}; return null; }
     if(h && live.length===1 && sk(h,'QWE'[j])) return {b:SKILL_BTN(j), t:skillTip(h,'QWE'[j])};
     return null;
   }
