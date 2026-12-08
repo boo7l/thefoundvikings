@@ -1010,7 +1010,7 @@ function openUpgrades(){ sfx('click');
   upOpen=true;
   ov.innerHTML = `<div class="box"><h2>보상 선택</h2>
     <p>${upChoices.some(u=>u.ult)?'궁극기 하나를 고르자.':'보상 하나를 고르자.'}</p>
-    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.ult||u.need?' ult':u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
+    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.ult||u.need?' ult':u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.need?ULT_NAME[u.need]+' : '+u.n:u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
   ov.style.display='flex';
 }
 function pickUp(i){ if(!upChoices||!upOpen||!upChoices[i]) return; upOpen=false; sfx('click'); if(upChoices[i].once) upTaken.add(upChoices[i].n); upChoices[i].f(); upChoices=null; ov.style.display='none'; nextWave(); }
@@ -1443,9 +1443,9 @@ function practiceUpScreen(){ sfx('click');
       return `<button class="card${u.rare?' rare':''}" ${off?'disabled':''} onclick="practicePick(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}${c?' ×'+c:''}</b><span>${u.d}</span></button>`; }).join('')}</div>
     <h3 style="margin:14px 0 0;color:#ffe08a">궁극기</h3>
     <div class="pgrid">${['boat','rock'].map(k=>{ const ch=ULT_CHAIN[k], st=ch.filter(n=>practiceUps[n]).length, nx=ch[st];
-      if(!nx) return `<button class="card ult" disabled><em>모두 받음</em><b>${ch[0]}</b><span>${ch.slice(1).join(' · ')}</span></button>`;
+      if(!nx) return `<button class="card ult" disabled><em>모두 받음</em><b>${ch[0]} : ${ch[2]}</b><span>${ch[1]} · ${ch[2]}</span></button>`;
       const u=UPG.find(x=>x.n===nx);
-      return `<button class="card ult" onclick="practiceUlt('${k}')"><em>${st?st+'단계 강화':'궁극기'}</em><b>${nx}</b><span>${u.d}</span></button>`; }).join('')}</div>
+      return `<button class="card ult" onclick="practiceUlt('${k}')"><em>${st?st+'단계 강화':'궁극기'}</em><b>${st?ch[0]+' : '+nx:nx}</b><span>${u.d}</span></button>`; }).join('')}</div>
     <div style="margin-top:12px"><button class="go" onclick="resume()">계속 (P)</button>
     <button class="go go2" onclick="practiceUpClear()">보상 모두 지우기</button>
     <button class="go go2" onclick="pauseScreen()">돌아가기</button></div></div>`;
