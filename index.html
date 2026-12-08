@@ -111,7 +111,7 @@ const WAVE_GROW = 0.03;                                   // 웨이브를 깰 �
 const REGEN = { shield:{still:0.04, move:0.01}, sword:{still:0.02, move:0.02}, sling:{still:0.01, move:0.04}, were:{still:0.02, move:0.02} };
 // 궁극기 롱보트 (R, 웨이브당 한 번)
 const HOLY = { time:10, r:150, heal:0.05 };
-const UP2 = { boatHp:0.5, boatRange:0.3, holyR:200, holyAtk:0.2 };   // 궁극기 2단계 강화 (2026-12-08): 강철 롱보트 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
+const UP2 = { boatHp:0.5, boatRange:0.3, holyR:250, holyAtk:0.25 };   // 궁극기 2단계 강화 (2026-12-08): 강철 롱보트 체력·사거리, 축복받은 바위 범위·공격력   // 레어 보상 '신성한 힘': 유지 시간, 반경, 1초당 최대 체력 대비 회복    // 부활: 집중 시간, 사정거리 (멀면 바이킹이 걸어가서 씀)
 const BOAT = { time:12, gatherR:200, hp:300, /* 처음 체력 */ speed:75, r:30,
   shotEvery:0.5, shotRange:220, atk:30, /* 롱보트 자체 공격력 (1웨이브 기준) = 자동 포격 피해 */ bigCd:3, bigMul:4, /* 큰 포격 = 공격력 ×4 */ bigR:65, bigRange:320 };
 const AGGRO = { see:200, keep:300 };   // 바이킹 자동 반응: 이 거리 안 적을 알아채고, 노리던 적은 이 거리까지 쫓아감 (셋 다 같음, 사거리가 더 길면 사거리)
@@ -973,7 +973,7 @@ const UPG = [
   {n:'부활', d:'궁극기 부활을 얻음. 이제 Tab으로 롱보트·부활을 골라 씀 (웨이브마다 하나)', rare:true, once:true, ult:'rock', f:()=>gainUlt('rock')},
   {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, need:'boat', f:()=>{mods.boatShots=2;}},
   {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, need:'rock', f:()=>{mods.holy=true;}},
-  {n:'강철 롱보트', d:`롱보트 체력 +${UP2.boatHp*100}%, 자동 포격 사거리 +${UP2.boatRange*100}%`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatRange*=1+UP2.boatRange;}},
+  {n:'강철 롱보트', d:`롱보트 체력 +${UP2.boatHp*100}%, 자동 포격·Q 큰 포격 사거리 +${UP2.boatRange*100}%`, rare:true, once:true, need:'boat', after:'이중 포격', f:()=>{mods.boatHp*=1+UP2.boatHp; mods.boatRange*=1+UP2.boatRange;}},
   {n:'축복받은 바위', d:`신성한 힘 범위 ${HOLY.r} → ${UP2.holyR}, 그 안 바이킹 공격력 +${UP2.holyAtk*100}%`, rare:true, once:true, need:'rock', after:'신성한 힘', f:()=>{mods.holyR=UP2.holyR; mods.holyAtk=UP2.holyAtk;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
   {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.4초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
@@ -2331,9 +2331,9 @@ function updBoat(dt){
 function boatBig(at){
   const b=boat; if(!b || b.bigT>0) return;
   let w = at || null;
-  if(!w){ const t=nearest(enemies,b,BOAT.bigRange); if(!t) return; w={x:t.x,y:t.y}; }
+  if(!w){ const t=nearest(enemies,b,(BOAT.bigRange*mods.boatRange)); if(!t) return; w={x:t.x,y:t.y}; }
   const dd=Math.hypot(w.x-b.x,w.y-b.y);
-  if(dd>BOAT.bigRange){ w={x:b.x+(w.x-b.x)/dd*BOAT.bigRange, y:b.y+(w.y-b.y)/dd*BOAT.bigRange}; }
+  if(dd>(BOAT.bigRange*mods.boatRange)){ w={x:b.x+(w.x-b.x)/dd*(BOAT.bigRange*mods.boatRange), y:b.y+(w.y-b.y)/dd*(BOAT.bigRange*mods.boatRange)}; }
   b.bigT=cdOf(BOAT.bigCd); sfx('cannon');
   fx.push({type:'bigshot',x:w.x,y:w.y,sx:b.x,sy:b.y-20,t:.5,max:.5,r:BOAT.bigR,dmg:b.atk*BOAT.bigMul});
 }
@@ -2738,9 +2738,9 @@ function drawWorld(){
   { const want = aim ? 'none' : ''; if(cv.style.cursor!==want) cv.style.cursor=want; }
   if(aim==='boatQ' && !boat) aim=null;
   if(aim==='boatQ' && mouse.in){   // 큰 포격 고르는 중: 롱보트 둘레 사정거리 + 커서 자리 포격 범위
-    const wm=toWorld(mouse), dd=Math.hypot(wm.x-boat.x,wm.y-boat.y), k=dd>BOAT.bigRange?BOAT.bigRange/dd:1;
+    const wm=toWorld(mouse), dd=Math.hypot(wm.x-boat.x,wm.y-boat.y), k=dd>(BOAT.bigRange*mods.boatRange)?(BOAT.bigRange*mods.boatRange)/dd:1;
     const bx=(boat.x-cam.x)*zoom, by=(boat.y-cam.y)*zoom, tx=(boat.x+(wm.x-boat.x)*k-cam.x)*zoom, ty=(boat.y+(wm.y-boat.y)*k-cam.y)*zoom;
-    ctx.globalAlpha=.7; ringPix(bx,by,BOAT.bigRange*zoom,BOAT.bigRange*zoom,'#ffe08a',true);
+    ctx.globalAlpha=.7; ringPix(bx,by,(BOAT.bigRange*mods.boatRange)*zoom,(BOAT.bigRange*mods.boatRange)*zoom,'#ffe08a',true);
     ctx.globalAlpha=.18; circ(tx,ty,BOAT.bigR*zoom,'#ff8c28'); ctx.globalAlpha=.95; ringPix(tx,ty,BOAT.bigR*zoom,BOAT.bigR*zoom,'#ffb060',false); ctx.globalAlpha=1;
     const {x,y}=mouse; drawMid(aimSpr('#ffb060'),x,y);
     textOut('큰 포격',x+16,y-10,'#ffe08a',12,'left');
@@ -2998,7 +2998,7 @@ function tipAt(p){
   const live=heroes.filter(h=>sel.has(h)&&!h.dead), h=live[0];
   for(let j=0;j<3;j++) if(inRect(p,SKILL_BTN(j))){
     if(boat){ if(j===0) return {b:SKILL_BTN(0), t:{title:'[Q] 큰 포격', right:`대기 ${BOAT.bigCd}초`, sub:'커서 쪽으로',
-      body:`커서 쪽 ${BOAT.bigRange} 안에 큰 포격. 반경 ${BOAT.bigR} 안 적 모두 피해.`}}; return null; }
+      body:`커서 쪽 ${(BOAT.bigRange*mods.boatRange)} 안에 큰 포격. 반경 ${BOAT.bigR} 안 적 모두 피해.`}}; return null; }
     if(h && live.length===1 && sk(h,'QWE'[j])) return {b:SKILL_BTN(j), t:skillTip(h,'QWE'[j])};
     return null;
   }
