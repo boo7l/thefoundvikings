@@ -1785,10 +1785,17 @@ function kbStep(e,dt){
     k.hit.add(o); hit(k.src,o,k.dmg); burst(o.x,o.y,'#fff',4); }
   if(k.t<=0) e.kb=null;
 }
+// 라그나로크가 간다! 불: 0.5초마다 피해. 죽으면 true
+function burnStep(e,dt){
+  if(!(e.burnN>0)) return false;
+  e.burnTick-=dt; if(Math.random()<dt*8) burst(e.x,e.y-e.r*0.5,'#ff8030',1);
+  if(e.burnTick<=0){ e.burnTick=0.5; e.burnN--; hit(boat||heroes[0],e,e.burnHit,true); }
+  return e.dead;
+}
 // 적과 매수한 동료가 같이 씀 (ally면 적을 공격)
 function updMob(e,dt){
   if(e.type==='dummy'){   // 허수아비: 공격 안 함, 밀리면 제자리로 천천히, 3초 안 맞으면 체력 가득
-    e.moving=false; e.flash-=dt; e.slowT-=dt; e.stunT-=dt;
+    e.moving=false; e.flash-=dt; e.slowT-=dt; e.stunT-=dt; burnStep(e,dt);   // 허수아비도 불 피해 받음
     if(e.shieldT>0){ e.shieldT-=dt; if(e.shieldT<=0) e.shieldHp=0; }
     if(e.kb){ kbStep(e,dt); return; }
     if(e.kind==='ally'){ e.allyT-=dt; if(e.allyT<=0){ e.dead=true; burst(e.x,e.y,'#ffd040',10); } return; }
@@ -1800,8 +1807,7 @@ function updMob(e,dt){
   e.moving=false;
   e.atkT-=dt; e.swing-=dt; e.flash-=dt; e.slowT-=dt; e.retT-=dt; e.stunT-=dt; e.skillT-=dt;
   if(e.shieldT>0){ e.shieldT-=dt; if(e.shieldT<=0) e.shieldHp=0; }
-  if(e.burnN>0){ e.burnTick-=dt; if(Math.random()<dt*8) burst(e.x,e.y-e.r*0.5,'#ff8030',1);   // 라그나로크가 간다! 불: 0.5초마다
-    if(e.burnTick<=0){ e.burnTick=0.5; e.burnN--; hit(boat||heroes[0],e,e.burnHit,true); if(e.dead) return; } }
+  if(burnStep(e,dt)) return;
   if((e.kb || e.stunT>0) && (e.cavWarn>0 || e.cavRun)) cavCancel(e,true);   // 돌격 기병: 기절·밀려나면 돌격이 끊김
   if(e.kb){ kbStep(e,dt); return; }
   if(e.stunT>0) return; // 기절
