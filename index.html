@@ -26,6 +26,9 @@ button{font:inherit;cursor:pointer}
 .card:hover{background:#4e3a22;border-color:#ffd070}
 .card.rare{border-color:#e0b0ff #3a1a50 #3a1a50 #e0b0ff;background:#3a2448}
 .card.rare:hover{background:#4e3060}
+.card.ult{border-color:#ffe08a #5a4010 #5a4010 #ffe08a;background:#4a3a12}
+.card.ult:hover{background:#5e4a18;border-color:#fff0b0}
+.card.ult em{color:#ffe08a}
 .card em{font-style:normal;font-size:12px;color:#e8c8ff;letter-spacing:2px}
 .card b{color:#ffe08a;font-size:17px}
 .card span{color:#d8c8b0;font-size:14px;line-height:1.4}
@@ -1007,7 +1010,7 @@ function openUpgrades(){ sfx('click');
   upOpen=true;
   ov.innerHTML = `<div class="box"><h2>보상 선택</h2>
     <p>${upChoices.some(u=>u.ult)?'궁극기 하나를 고르자.':'보상 하나를 고르자.'}</p>
-    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
+    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.ult||u.need?' ult':u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
   ov.style.display='flex';
 }
 function pickUp(i){ if(!upChoices||!upOpen||!upChoices[i]) return; upOpen=false; sfx('click'); if(upChoices[i].once) upTaken.add(upChoices[i].n); upChoices[i].f(); upChoices=null; ov.style.display='none'; nextWave(); }
@@ -1382,7 +1385,7 @@ let practice=false, dummyHomes=[], fastCd=false;   // fastCd = 연습 빠른 쿨
 const cdOf = base => fastCd ? 1 : base;
 function startPractice(){
   obst=[];   // 연습장엔 장애물 없음
-  startGame(); practice=true; fastCd=false; practiceUps={}; mods.ults=['boat','rock'];   // 연습은 궁극기 둘 다
+  startGame(); practice=true; fastCd=false; practiceUps={};
   spawnQ=[]; waveActive=false; enemies=[]; wave=0; coins=BRIBE.max;
   banner={text:'연습 모드',t:2.5};
   const cx=WW/2, cy=WH/2, H=[];
@@ -1436,13 +1439,20 @@ function practiceUpScreen(){ sfx('click');
   const all=Object.values(practiceUps).reduce((a,b)=>a+b,0);
   ov.innerHTML = `<div class="box" style="max-width:920px"><h2>보상 고르기 (연습)</h2>
     <p>누르면 바로 받아요. 같은 보상을 여러 번 누르면 쌓여요. 지금까지 ${all}개.</p>
-    <div class="pgrid">${UPG.map((u,i)=>{ if(u.ult) return ''; const c=practiceUps[u.n]||0, off=(u.once&&c>0)||(u.n==='늑대인간'&&heroes.some(h=>h.id==='were'));
+    <div class="pgrid">${UPG.map((u,i)=>{ if(u.ult || u.need || ULT_CHAIN_ALL.includes(u.n)) return ''; const c=practiceUps[u.n]||0, off=(u.once&&c>0)||(u.n==='늑대인간'&&heroes.some(h=>h.id==='were'));
       return `<button class="card${u.rare?' rare':''}" ${off?'disabled':''} onclick="practicePick(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}${c?' ×'+c:''}</b><span>${u.d}</span></button>`; }).join('')}</div>
+    <h3 style="margin:14px 0 0;color:#ffe08a">궁극기</h3>
+    <div class="pgrid">${['boat','rock'].map(k=>{ const ch=ULT_CHAIN[k], st=ch.filter(n=>practiceUps[n]).length, nx=ch[st];
+      if(!nx) return `<button class="card ult" disabled><em>모두 받음</em><b>${ch[0]}</b><span>${ch.slice(1).join(' · ')}</span></button>`;
+      const u=UPG.find(x=>x.n===nx);
+      return `<button class="card ult" onclick="practiceUlt('${k}')"><em>${st?st+'단계 강화':'궁극기'}</em><b>${nx}</b><span>${u.d}</span></button>`; }).join('')}</div>
     <div style="margin-top:12px"><button class="go" onclick="resume()">계속 (P)</button>
     <button class="go go2" onclick="practiceUpClear()">보상 모두 지우기</button>
     <button class="go go2" onclick="pauseScreen()">돌아가기</button></div></div>`;
   ov.style.display='flex';
 }
+const ULT_CHAIN={boat:['롱보트','이중 포격','라그나로크가 간다!'], rock:['부활','신성한 힘','축복받은 바위']}, ULT_CHAIN_ALL=[...ULT_CHAIN.boat,...ULT_CHAIN.rock];   // 궁극기 → 1단계 → 2단계 강화 차례
+function practiceUlt(k){ const nx=ULT_CHAIN[k].find(n=>!practiceUps[n]); if(!nx) return; const u=UPG.find(x=>x.n===nx); u.f(); upTaken.add(nx); practiceUps[nx]=1; practiceUpScreen(); }
 function practicePick(i){ const u=UPG[i]; if(u.once&&practiceUps[u.n]) return; if(u.n==='늑대인간'&&heroes.some(h=>h.id==='were')) return;
   u.f(); if(u.once) upTaken.add(u.n); practiceUps[u.n]=(practiceUps[u.n]||0)+1; practiceUpScreen(); }
 function practiceUpClear(){   // 바이킹 능력치·보상 효과를 처음으로 (자리는 그대로)
@@ -1450,7 +1460,7 @@ function practiceUpClear(){   // 바이킹 능력치·보상 효과를 처음으
   heroes.forEach((h,i)=>{ const b=mkHero(HEROES[i],i), ratio=h.hp/h.maxHp;
     for(const k of ['maxHp','atk','range','rate','speed','armor','spinR','spinMul','splash','dashMul']) h[k]=b[k];
     h.hp=h.dead?0:h.maxHp*ratio; });
-  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, holyR:HOLY.r, holyAtk:0, ults:['boat','rock']};
+  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, holyR:HOLY.r, holyAtk:0, ults:[]};
   upTaken=new Set(); practiceUps={}; practiceUpScreen();
 }
 function mkDummy(h){
