@@ -189,7 +189,7 @@ let sel = new Set(), drag=null, mouse={x:0,y:0,in:false}, cam={x:0,y:0};
 let dusts=[]; const DUST_LIFE=0.45;   // Z 질주 먼지
 let deaths=0, coins=0, allies=[], lines=[], sprintT=0, sprintCd=0, jumpCd=0;
 const JUMP = { inv:1.5, cd:20, air:1.5, h:40 };   // air = 공중에 떠 있는 시간 (무적과 같게, 그동안 적과 부딪히지 않음)   // 레어 보상 점프!: 무적 시간, 대기, 공중에 뜬 시간(그림), 높이 // 동전(매수), 매수한 동료, 곧게 나는 투사체, 질주
-let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}};
+let banner={text:'',t:0}, lastKey={code:'',t:0}, upChoices=null, mods={cdMul:1, sprintMul:1, boatHp:300, guardHp:100, guardT:6, g:{atk:1,hp:1,rate:1,spd:1}, ults:[]};
 // 점수: 처치 = 적 값 × 10 (보스 500) × (1 + 0.1 × (웨이브-1)) / 시간 보너스 = 기준 시간보다 빨리 끝낸 1초당 웨이브 × 10
 const SCORE = { perCost:10, boss:500, waveAdd:0.1, spare:25, timePer:10 };
 const DEATH_LOSS = 0.01;   // 바이킹(늑대인간 제외)이 쓰러질 때마다 지금 점수의 1%를 깎음
@@ -967,8 +967,10 @@ const UPG = [
   {n:'정신 집중', d:'3번 장풍 피해 +15%, 장풍 주변 피해 범위 +10%', who:2, f:()=>{const h=heroes[2]; h.palmMul=(h.palmMul||1)*1.15; h.palmR=(h.palmR||1)*1.10;}},
   {n:'돌머리', d:'3번 박치기 피해 +25%', who:2, f:()=>{heroes[2].dashMul*=1.25;}},
   {n:'점프!', d:`D키 새 기술: 모든 바이킹이 점프해 ${JUMP.inv}초 동안 무적 (대기 ${JUMP.cd}초)`, rare:true, once:true, f:()=>{mods.jump=true; jumpCd=0;}},
-  {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, f:()=>{mods.boatShots=2;}},
-  {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, f:()=>{mods.holy=true;}},
+  {n:'롱보트', d:'궁극기 롱보트를 얻음. 이제 Tab으로 롱보트·부활을 골라 씀 (웨이브마다 하나)', rare:true, once:true, ult:'boat', f:()=>gainUlt('boat')},
+  {n:'부활', d:'궁극기 부활을 얻음. 이제 Tab으로 롱보트·부활을 골라 씀 (웨이브마다 하나)', rare:true, once:true, ult:'rock', f:()=>gainUlt('rock')},
+  {n:'이중 포격', d:'롱보트 자동 포격이 적 2명을 동시에 노림', rare:true, once:true, need:'boat', f:()=>{mods.boatShots=2;}},
+  {n:'신성한 힘', d:'부활 뒤 바위가 10초 남아, 반경 150 안 바이킹이 1초마다 최대 체력 5% 회복', rare:true, once:true, need:'rock', f:()=>{mods.holy=true;}},
   {n:'늑대인간', d:'함께 싸우는 동료 늑대인간(4번)이 생김. 쓰러지면 사라짐', rare:true, f:()=>addWere()},
   {n:'전투의 여세', d:'바이킹이 일반 공격을 할 때마다 그 바이킹의 Q·W·E 대기시간 0.4초 줄어듦', rare:true, once:true, f:()=>{mods.momentum=MOMENTUM;}},
 ];
@@ -980,11 +982,17 @@ let upOpen=false; // [보상 선택]을 눌러야 true (숫자키로 실수 선�
 const rareLi=name=>{ const u=UPG.find(x=>x.n===name); return u?`<li><span style="color:#e0b0ff">레어 보상 ${u.n}</span>: ${u.d}</li>`:''; };
 // 가이드 '전용 보상' 목록: UPG에서 바로 만들어 실제 보상과 늘 같음
 const upList=w=>`<h3>전용 보상</h3><ul>${UPG.filter(u=>u.who===w).map(u=>`<li>${u.n}: ${u.d.replace(/^[123]번 /,'')}</li>`).join('')}</ul>`;
+const ULT_WAVE = 5;   // 이 웨이브를 깨면 궁극기 롱보트·부활 중 하나를 고름 (2026-12-08)
+const hasUlt=k=>mods.ults.includes(k);
+function gainUlt(k){ if(!hasUlt(k)) mods.ults.push(k); if(mods.ults.length===1) ultPick=k; }
 function showUpgrades(){
   // 일반 보상 3장 중 각 장이 RARE_CHANCE 확률로 (아직 안 고른) 레어로 바뀜
   const normal=UPG.filter(u=>!u.rare && !(u.once&&upTaken.has(u.n))).sort(()=>Math.random()-.5);
-  const rares= wave<RARE_FROM ? [] : UPG.filter(u=>u.rare && !upTaken.has(u.n) && !(u.n==='늑대인간' && heroes.some(h=>h.id==='were'))).sort(()=>Math.random()-.5);
+  const rares= wave<RARE_FROM ? [] : UPG.filter(u=>u.rare && !upTaken.has(u.n) && !(u.n==='늑대인간' && heroes.some(h=>h.id==='were')) && !(u.ult && (!mods.ults.length || hasUlt(u.ult))) && !(u.need && !hasUlt(u.need))).sort(()=>Math.random()-.5);
   upChoices = normal.slice(0,3).map(u=> rares.length && Math.random()<RARE_CHANCE ? rares.shift() : u); upOpen=false;
+  if(wave===ULT_WAVE && !mods.ults.length) upChoices = UPG.filter(u=>u.ult).map(u=>({...u, rare:false, d:u.n==='롱보트'
+    ? '궁극기 롱보트: 셋이 배에 타 자동 포격·큰 포격 (웨이브마다 한 번). 남은 궁극기 부활은 나중에 레어 보상으로 나올 수 있음'
+    : '궁극기 부활: 바위를 세워 2초 집중 뒤 모두 부활·체력 가득 (웨이브마다 한 번). 남은 궁극기 롱보트는 나중에 레어 보상으로 나올 수 있음'}));
   ov.innerHTML = `<div class="box"><h2>웨이브 ${wave} 클리어</h2>
     <p>쓰러진 동료는 일어나고, 모두 조금 회복했다.<br>모든 바이킹 최대 체력·공격력 +${Math.round(WAVE_GROW*100)}%</p>
     ${lastBonus?`<p>시간 보너스 <b style="color:#ffe08a">+${lastBonus.b.toLocaleString()}</b>(${Math.round(lastBonus.t)}초)<br>점수 <b style="color:#ffe08a">${score.toLocaleString()}</b></p>`:''}
@@ -994,11 +1002,11 @@ function showUpgrades(){
 function openUpgrades(){ sfx('click');
   upOpen=true;
   ov.innerHTML = `<div class="box"><h2>보상 선택</h2>
-    <p>보상 하나를 고르자.</p>
+    <p>${upChoices.some(u=>u.ult)?'궁극기 하나를 고르자.':'보상 하나를 고르자.'}</p>
     <div class="row">${upChoices.map((u,i)=>`<button class="card${u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
   ov.style.display='flex';
 }
-function pickUp(i){ if(!upChoices||!upOpen) return; upOpen=false; sfx('click'); if(upChoices[i].once) upTaken.add(upChoices[i].n); upChoices[i].f(); upChoices=null; ov.style.display='none'; nextWave(); }
+function pickUp(i){ if(!upChoices||!upOpen||!upChoices[i]) return; upOpen=false; sfx('click'); if(upChoices[i].once) upTaken.add(upChoices[i].n); upChoices[i].f(); upChoices=null; ov.style.display='none'; nextWave(); }
 
 // ---------- 시작 / 끝 ----------
 // 옵션 (브라우저에 저장)
@@ -1302,6 +1310,7 @@ function guideHtml(tab){
     <h3>Z : <span class="sk">질주</span> <span style="color:#c8b898;font-size:13px;font-weight:normal">(대기 ${SPRINT.cd}초, 누르면 바로)</span></h3>
     <p>살아 있는 바이킹 모두 ${n(SPRINT.time+'초')} 동안 이동 속도 ${n('+'+pc(SPRINT.mul-1))}.</p>
     <h3>궁극기 — Tab으로 고르고 R로 사용, <b>웨이브마다 둘 중 하나만</b></h3>
+    <p>처음엔 궁극기가 없음. ${n(ULT_WAVE+'웨이브')}를 깨면 롱보트·부활 중 하나를 골라 얻고, 남은 하나는 나중에 레어 보상으로 나올 수 있음 (얻으면 둘 다 씀). 궁극기 강화 레어 보상은 그 궁극기가 있을 때만 나옴.</p>
     <p><b>R : </b><span class="sk">롱보트</span> — 선택한 바이킹(여럿이면 낮은 번호) 자리에 떠다니는 배를 부르고 셋이 탐.
       살아 있는 바이킹이 모두 그 바이킹에서 ${n(BOAT.gatherR)} 안에 있어야 함.</p>
     <ul><li>체력 ${n(BOAT.hp)}(${n('+'+pc(WAVE_GROW))}), 공격력 ${n(BOAT.atk)}(${n('+'+pc(WAVE_GROW))}), ${n(BOAT.time+'초')} 유지</li>
@@ -1369,7 +1378,7 @@ let practice=false, dummyHomes=[], fastCd=false;   // fastCd = 연습 빠른 쿨
 const cdOf = base => fastCd ? 1 : base;
 function startPractice(){
   obst=[];   // 연습장엔 장애물 없음
-  startGame(); practice=true; fastCd=false; practiceUps={};
+  startGame(); practice=true; fastCd=false; practiceUps={}; mods.ults=['boat','rock'];   // 연습은 궁극기 둘 다
   spawnQ=[]; waveActive=false; enemies=[]; wave=0; coins=BRIBE.max;
   banner={text:'연습 모드',t:2.5};
   const cx=WW/2, cy=WH/2, H=[];
@@ -1423,7 +1432,7 @@ function practiceUpScreen(){ sfx('click');
   const all=Object.values(practiceUps).reduce((a,b)=>a+b,0);
   ov.innerHTML = `<div class="box" style="max-width:920px"><h2>보상 고르기 (연습)</h2>
     <p>누르면 바로 받아요. 같은 보상을 여러 번 누르면 쌓여요. 지금까지 ${all}개.</p>
-    <div class="pgrid">${UPG.map((u,i)=>{ const c=practiceUps[u.n]||0, off=(u.once&&c>0)||(u.n==='늑대인간'&&heroes.some(h=>h.id==='were'));
+    <div class="pgrid">${UPG.map((u,i)=>{ if(u.ult) return ''; const c=practiceUps[u.n]||0, off=(u.once&&c>0)||(u.n==='늑대인간'&&heroes.some(h=>h.id==='were'));
       return `<button class="card${u.rare?' rare':''}" ${off?'disabled':''} onclick="practicePick(${i})">${u.rare?'<em>레어</em>':''}<b>${u.n}${c?' ×'+c:''}</b><span>${u.d}</span></button>`; }).join('')}</div>
     <div style="margin-top:12px"><button class="go" onclick="resume()">계속 (P)</button>
     <button class="go go2" onclick="practiceUpClear()">보상 모두 지우기</button>
@@ -1437,7 +1446,7 @@ function practiceUpClear(){   // 바이킹 능력치·보상 효과를 처음으
   heroes.forEach((h,i)=>{ const b=mkHero(HEROES[i],i), ratio=h.hp/h.maxHp;
     for(const k of ['maxHp','atk','range','rate','speed','armor','spinR','spinMul','splash','dashMul']) h[k]=b[k];
     h.hp=h.dead?0:h.maxHp*ratio; });
-  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}};
+  mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, ults:['boat','rock']};
   upTaken=new Set(); practiceUps={}; practiceUpScreen();
 }
 function mkDummy(h){
@@ -1460,7 +1469,7 @@ function addWere(){
 function startGame(){
   practice=false; getRankToken(); makeObstacles(); clock=0;
   heroes = HEROES.map(mkHero); enemies=[]; shots=[]; fx=[]; texts=[]; spawnQ=[];
-  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; dusts=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}}; upTaken=new Set(); sel=new Set(heroes);
+  wave=0; kills=0; deaths=0; score=0; coins=0; allies=[]; lines=[]; zones=[]; dusts=[]; sprintT=0; sprintCd=0; jumpCd=0; mods={cdMul:1, sprintMul:1, boatHp:BOAT.hp, guardHp:GUARD.amount, guardT:GUARD.time, boatShots:1, holy:false, momentum:0, jump:false, frenzyLife:0, g:{atk:1,hp:1,rate:1,spd:1}, ults:[]}; upTaken=new Set(); sel=new Set(heroes);
   centerOn(heroes); ov.style.display='none'; audioInit(); bgmStart(); nextWave();
 }
 function gameOver(){
@@ -2209,8 +2218,11 @@ let rock=null, rHeld=false;   // rHeld는 이제 안 씀 (예전 R 누른 채 �
 // 궁극기 고르기: Tab으로 롱보트 ↔ 부활 바꾸고, R로 바로 사용
 let ultPick='boat', ultToastT=0;
 const ULT_NAME={boat:'롱보트', rock:'부활'};
-function toggleUlt(){ ultPick = ultPick==='boat'?'rock':'boat'; ultToastT=1.3; sfx('click'); }
-function useUlt(){ if(ultPick==='boat') useR(); else useRock(); }
+function toggleUlt(){ if(mods.ults.length<2) return; ultPick = ultPick==='boat'?'rock':'boat'; ultToastT=1.3; sfx('click'); }   // 둘 다 있을 때만
+function useUlt(){
+  if(!mods.ults.length){ texts.push({x:cam.x+W/2,y:cam.y+80,txt:'궁극기는 '+ULT_WAVE+'웨이브를 깨면 얻음',col:'#ccc',t:1.2}); return; }
+  if(!hasUlt(ultPick)) ultPick=mods.ults[0];
+  if(ultPick==='boat') useR(); else useRock(); }
 // R(부활): 커서 위치에 바위. 사정거리 밖이면 시전할 바이킹이 거기까지 걸어가서 씀
 function useRock(){
   if(boat || rock) return;
@@ -2937,6 +2949,12 @@ function drawSkillIcon(key,x,y,s){
 // R 버튼: 늘 보임 (여럿 선택해도). Tab으로 바꾸면 아이콘도 바뀜
 function drawUltBtn(){
   const b=SKILL_BTN(3), rc=heroes.find(x=>x.channel);
+  if(!mods.ults.length){   // 아직 궁극기 없음: 잠긴 칸
+    bevel(b.x,b.y,b.w,b.h,'#241a10','#5a4632','#140c06');
+    ctx.font='11px Galmuri11'; ctx.textAlign='center'; ctx.fillStyle='#8a7a60'; ctx.fillText(ULT_WAVE+'웨이브', b.x+b.w/2, b.y+b.h/2+4);
+    ctx.textAlign='left'; ctx.fillStyle='#000'; ctx.fillRect(b.x+2,b.y+2,13,13); ctx.fillStyle='#9a8a70'; ctx.fillText('R',b.x+4.5,b.y+12.5);
+    ctx.textAlign='center'; ctx.fillStyle='#8a7a60'; ctx.fillText('궁극기', b.x+b.w/2, b.y+b.h+14); return; }
+  if(!hasUlt(ultPick)) ultPick=mods.ults[0];
   const active = boat || rc, used = ultUsed && !active;
   const pick = boat?'boat':rc?'rock':ultPick;
   bevel(b.x,b.y,b.w,b.h,used?'#241a10':'#3a2c1c','#7a5a32','#140c06');
@@ -2948,7 +2966,7 @@ function drawUltBtn(){
     ctx.fillStyle='#bfe6ff'; ctx.fillText(t.toFixed(1), b.x+b.w/2, b.y+b.h-8); }
   ctx.strokeStyle=active?'#8ad0ff':used?'#5a4632':'#e0b050'; ctx.lineWidth=2; ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);
   ctx.font='11px Galmuri11'; ctx.textAlign='left'; ctx.fillStyle='#000'; ctx.fillRect(b.x+2,b.y+2,13,13); ctx.fillStyle=used?'#9a8a70':'#ffe08a'; ctx.fillText('R',b.x+4.5,b.y+12.5);
-  ctx.font='10px Galmuri11'; ctx.textAlign='right'; ctx.fillStyle='#9a8a70'; ctx.fillText('Tab',b.x+b.w-3,b.y+12);
+  if(mods.ults.length>1){ ctx.font='10px Galmuri11'; ctx.textAlign='right'; ctx.fillStyle='#9a8a70'; ctx.fillText('Tab',b.x+b.w-3,b.y+12); }
   ctx.font='11px Galmuri11'; ctx.textAlign='center'; ctx.fillStyle=used?'#8a7a60':'#e8dcc0'; ctx.fillText(pick==='boat'?'롱보트':'부활', b.x+b.w/2, b.y+b.h+14);
 }
 // ---------- 아이콘 설명 (커서를 올리면) ----------
@@ -2981,10 +2999,12 @@ function tipAt(p){
     return null;
   }
   if(inRect(p,SKILL_BTN(3))){
+    if(!mods.ults.length) return {b:SKILL_BTN(3), t:{title:'[R] 궁극기', right:'', sub:'아직 없음', body:ULT_WAVE+'웨이브를 깨면 롱보트·부활 중 하나를 골라 얻음. 남은 하나는 나중에 레어 보상으로 나올 수 있음.'}};
+    const two=mods.ults.length>1;
     const t = ultPick==='boat'
-      ? {title:'[R] 롱보트', right:'웨이브당 하나', sub:'Tab: 부활로 바꾸기',
+      ? {title:'[R] 롱보트', right:'웨이브당 하나', sub:two?'Tab: 부활로 바꾸기':'누르면 바로',
          body:`선택한 바이킹 자리에 배를 부르고 셋이 탐 (모두 ${BOAT.gatherR} 안에 모여 있어야). ${BOAT.time}초, 체력 ${Math.round(boatHpNow())}. 자동 포격, Q로 큰 포격, 오른쪽 클릭으로 이동.`}
-      : {title:'[R] 부활', right:'웨이브당 하나', sub:'Tab: 롱보트로 바꾸기',
+      : {title:'[R] 부활', right:'웨이브당 하나', sub:two?'Tab: 롱보트로 바꾸기':'커서 위치에',
          body:`커서 위치에 바위를 세움 (사정거리 ${ROCK.range}, 멀면 걸어감). ${ROCK.channel}초 집중 뒤 모든 바이킹 부활 + 체력 가득, 바위를 감싸며 섬.`};
     return {b:SKILL_BTN(3), t};
   }
