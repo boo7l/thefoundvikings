@@ -998,8 +998,8 @@ function showUpgrades(){
   const rares= wave<RARE_FROM ? [] : UPG.filter(u=>u.rare && !upTaken.has(u.n) && !(u.n==='늑대인간' && heroes.some(h=>h.id==='were')) && !(u.ult && (!mods.ults.length || hasUlt(u.ult))) && !(u.need && !hasUlt(u.need)) && !(u.after && !upTaken.has(u.after))).sort(()=>Math.random()-.5);
   upChoices = normal.slice(0,3).map(u=> rares.length && Math.random()<RARE_CHANCE ? rares.shift() : u); upOpen=false;
   if(wave===ULT_WAVE && !mods.ults.length) upChoices = UPG.filter(u=>u.ult).map(u=>({...u, rare:false, d:u.n==='롱보트'
-    ? '궁극기 롱보트: 셋이 배에 타 자동 포격·큰 포격 (웨이브마다 한 번). 남은 궁극기 부활은 나중에 레어 보상으로 나올 수 있음'
-    : '궁극기 부활: 바위를 세워 2초 집중 뒤 모두 부활·체력 가득 (웨이브마다 한 번). 남은 궁극기 롱보트는 나중에 레어 보상으로 나올 수 있음'}));
+    ? '궁극기 롱보트: 셋이 배에 타 자동 포격·큰 포격 (웨이브마다 한 번)'
+    : '궁극기 부활: 바위를 세워 2초 집중 뒤 모두 부활·체력 가득 (웨이브마다 한 번)'}));
   ov.innerHTML = `<div class="box"><h2>웨이브 ${wave} 클리어</h2>
     <p>쓰러진 동료는 일어나고, 모두 조금 회복했다.<br>모든 바이킹 최대 체력·공격력 +${Math.round(WAVE_GROW*100)}%</p>
     ${lastBonus?`<p>시간 보너스 <b style="color:#ffe08a">+${lastBonus.b.toLocaleString()}</b>(${Math.round(lastBonus.t)}초)<br>점수 <b style="color:#ffe08a">${score.toLocaleString()}</b></p>`:''}
@@ -1010,7 +1010,7 @@ function openUpgrades(){ sfx('click');
   upOpen=true;
   ov.innerHTML = `<div class="box"><h2>보상 선택</h2>
     <p>${upChoices.some(u=>u.ult)?'궁극기 하나를 고르자.':'보상 하나를 고르자.'}</p>
-    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.ult||u.need?' ult':u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.need?ULT_NAME[u.need]+' : '+u.n:u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div></div>`;
+    <div class="row">${upChoices.map((u,i)=>`<button class="card${u.ult||u.need?' ult':u.rare?' rare':''}" onclick="pickUp(${i})">${u.rare?'<em>레어</em>':''}<b>${u.need?ULT_NAME[u.need]+' : '+u.n:u.n}</b><span>${u.d}</span><i>[${i+1}]</i></button>`).join('')}</div>${upChoices.some(u=>u.ult)?'<p style="margin-top:12px;color:#c8b898;font-size:14px">남은 궁극기는 이후 보상으로 획득 가능</p>':''}</div>`;
   ov.style.display='flex';
 }
 function pickUp(i){ if(!upChoices||!upOpen||!upChoices[i]) return; upOpen=false; sfx('click'); if(upChoices[i].once) upTaken.add(upChoices[i].n); upChoices[i].f(); upChoices=null; ov.style.display='none'; nextWave(); }
