@@ -2208,6 +2208,7 @@ function useZ(){
 let boat=null, ultUsed={boat:false,rock:false};   // 궁극기마다 웨이브당 한 번 (둘 다 있으면 둘 다 한 번씩, 2026-12-10)
 function useR(){
   if(boat || heroes.some(h=>h.channel)) return;   // 부활 집중 중엔 롱보트 못 부름
+  if(rock && rock.holyT>0){ texts.push({x:cam.x+W/2,y:cam.y+80,txt:'신성한 힘이 끝나야 롱보트를 부를 수 있음',col:'#ccc',t:1.2}); return; }   // 부활 강화 효과 중엔 롱보트 못 씀 (2026-12-10)
   if(ultUsed.boat){ texts.push({x:cam.x+W/2,y:cam.y+80,txt:'롱보트는 이번 웨이브에 이미 씀',col:'#ccc',t:1}); return; }
   const a=heroes.filter(h=>!h.dead); if(!a.length) return;
   // 기준 바이킹: 선택된 바이킹 중 가장 낮은 번호 (선택 없으면 살아 있는 가장 낮은 번호), 그 자리에 롱보트
